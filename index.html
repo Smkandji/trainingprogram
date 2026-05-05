@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -79,6 +80,56 @@
   .btn-close{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.07);background:transparent;color:#475569;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif}
   .btn-close:hover{color:#94a3b8}
   .hidden{display:none!important}
+  .sound-toggle{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:5px 11px;color:#64748b;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+  .sound-toggle:hover{background:rgba(255,255,255,.1);color:#94a3b8}
+  .sound-toggle.muted{color:#f87171;border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.08)}
+  .modal{position:relative}
+
+  /* ── NAV TABS ── */
+  .nav-tabs{display:flex;gap:0;background:#0a0f1c;border-bottom:2px solid var(--border);position:sticky;top:88px;z-index:9}
+  .nav-tab{flex:1;padding:12px 8px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;color:var(--muted);cursor:pointer;border:none;background:transparent;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;text-transform:uppercase}
+  .nav-tab.active{color:var(--green);border-bottom-color:var(--green)}
+
+  /* ── PROGRESS PAGE ── */
+  .page{display:none}.page.active{display:block}
+  .prog-section{padding:16px 16px 0}
+  .prog-title{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;color:#f1f5f9;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  /* KPI cards */
+  .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 12px;text-align:center}
+  .kpi-val{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:900;line-height:1}
+  .kpi-label{font-size:10px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:1px}
+  .kpi-delta{font-size:11px;font-weight:600;margin-top:5px}
+  .kpi-delta.pos{color:var(--green)}.kpi-delta.neg{color:var(--red)}.kpi-delta.neu{color:var(--muted)}
+  /* Input form */
+  .log-form{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:16px}
+  .log-form h4{font-size:13px;font-weight:600;color:#f1f5f9;margin-bottom:12px}
+  .form-row{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap}
+  .form-group{flex:1;min-width:80px}
+  .form-group label{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+  .form-group input,.form-group select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:#f1f5f9;font-size:13px;font-family:'DM Sans',sans-serif;outline:none}
+  .form-group input:focus,.form-group select:focus{border-color:var(--green)}
+  .btn-log{padding:9px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--green),#22c55e);color:#0a1a0a;font-weight:700;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap}
+  /* Chart canvas */
+  .chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:16px}
+  .chart-wrap h4{font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px}
+  .chart-canvas{width:100%;height:160px;position:relative;overflow:hidden}
+  .chart-svg{width:100%;height:100%}
+  .chart-empty{font-size:12px;color:var(--muted);text-align:center;padding:40px 0;font-style:italic}
+  /* Log entries */
+  .log-list{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:16px}
+  .log-list h4{font-size:12px;font-weight:600;color:#94a3b8;padding:12px 14px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:1px}
+  .log-entry{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
+  .log-entry:last-child{border-bottom:none}
+  .log-date{color:var(--muted);font-size:11px}
+  .log-val{font-weight:700;color:#f1f5f9}
+  .log-badge{font-size:10px;padding:2px 7px;border-radius:6px;font-weight:600}
+  .log-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px;transition:all .15s}
+  .log-del:hover{color:var(--red);background:rgba(248,113,113,.1)}
+  /* Segment selector */
+  .seg-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .seg-btn{padding:5px 12px;border-radius:20px;border:1.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--muted);font-size:11px;font-weight:600;cursor:pointer;transition:all .2s}
+  .seg-btn.active{border-color:var(--blue);background:rgba(96,165,250,.15);color:var(--blue)}
 </style>
 </head>
 <body>
@@ -89,6 +140,14 @@
   <div class="header-sub">🎯 Gras ventral &nbsp;·&nbsp; 💪 Force &nbsp;·&nbsp; 🏃 Endurance &nbsp;·&nbsp; 42 ans · 84kg · 1m84</div>
 </div>
 
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <button class="nav-tab active" id="tabProg" onclick="showPage('programme')">🏋️ Programme</button>
+  <button class="nav-tab" id="tabSuivi" onclick="showPage('progression')">📈 Progression</button>
+</div>
+
+<!-- PAGE PROGRAMME -->
+<div class="page active" id="pageProgramme">
 <div class="week-tabs" id="weekTabs"></div>
 <div class="week-header" id="weekHeader">
   <div class="week-header-label" id="weekLabel"></div>
@@ -101,7 +160,6 @@
   <div class="duration-badge" id="sessionDuration"></div>
 </div>
 <div class="exercises" id="exerciseList"></div>
-
 <div class="tips-box">
   <div class="tips-title">⚡ Conseils du programme</div>
   <p>🥤 Bois 2L d'eau par jour minimum<br>
@@ -111,9 +169,85 @@
      🧘 5 min d'étirements après chaque séance</p>
 </div>
 <div class="footer">Programme adapté · 42 ans · 84kg · 1m84 · Matériel maison</div>
+</div><!-- /page programme -->
+
+<!-- PAGE PROGRESSION -->
+<div class="page" id="pageProgression">
+<div class="prog-section">
+
+  <!-- KPI cards -->
+  <div class="prog-title">📊 Tableau de bord</div>
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card"><div class="kpi-val" id="kpiPoids">—</div><div class="kpi-label">Poids (kg)</div><div class="kpi-delta neu" id="kpiPoidsDelta">Aucune donnée</div></div>
+    <div class="kpi-card"><div class="kpi-val" id="kpiPlanche">—</div><div class="kpi-label">Planche max</div><div class="kpi-delta neu" id="kpiPlancheDelta">Aucune donnée</div></div>
+    <div class="kpi-card"><div class="kpi-val" id="kpiReps">—</div><div class="kpi-label">Reps record</div><div class="kpi-delta neu" id="kpiRepsDelta">Aucune donnée</div></div>
+    <div class="kpi-card"><div class="kpi-val" id="kpiSeances">0</div><div class="kpi-label">Séances</div><div class="kpi-delta neu" id="kpiSeancesDelta">Ce mois</div></div>
+  </div>
+
+  <!-- Saisie -->
+  <div class="log-form">
+    <h4>➕ Ajouter une mesure</h4>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Type</label>
+        <select id="inputType" onchange="toggleInputUnit()">
+          <option value="poids">⚖️ Poids (kg)</option>
+          <option value="planche">🧘 Planche (sec)</option>
+          <option value="reps">💪 Reps</option>
+          <option value="seance">✅ Séance faite</option>
+        </select>
+      </div>
+      <div class="form-group" id="groupExercice" style="display:none">
+        <label>Exercice</label>
+        <select id="inputExercice">
+          <option>Squat</option><option>Pompes</option><option>Curl biceps</option>
+          <option>Fentes</option><option>Soulevé de terre</option><option>Russian Twist</option>
+          <option>Burpees</option><option>Mountain Climbers</option>
+        </select>
+      </div>
+      <div class="form-group" id="groupVal">
+        <label id="valLabel">Valeur</label>
+        <input type="number" id="inputVal" placeholder="0" min="0" step="0.1"/>
+      </div>
+      <div class="form-group" style="min-width:110px">
+        <label>Date</label>
+        <input type="date" id="inputDate"/>
+      </div>
+    </div>
+    <button class="btn-log" onclick="addLog()">Enregistrer</button>
+  </div>
+
+  <!-- Graphique poids -->
+  <div class="chart-wrap" id="chartPoidsWrap">
+    <h4>⚖️ Évolution du poids</h4>
+    <div class="chart-canvas" id="chartPoids"><div class="chart-empty">Ajoute tes premières mesures !</div></div>
+  </div>
+
+  <!-- Graphique planche -->
+  <div class="chart-wrap" id="chartPlancheWrap">
+    <h4>🧘 Temps de planche (secondes)</h4>
+    <div class="chart-canvas" id="chartPlanche"><div class="chart-empty">Ajoute tes premières mesures !</div></div>
+  </div>
+
+  <!-- Graphique reps -->
+  <div class="chart-wrap" id="chartRepsWrap">
+    <h4>💪 Reps par exercice</h4>
+    <div class="seg-tabs" id="repsTabs"></div>
+    <div class="chart-canvas" id="chartReps"><div class="chart-empty">Ajoute tes premières mesures !</div></div>
+  </div>
+
+  <!-- Historique -->
+  <div class="log-list">
+    <h4>🗂 Historique complet</h4>
+    <div id="logEntries"><div style="padding:16px;font-size:12px;color:var(--muted);text-align:center;font-style:italic">Aucune entrée pour l'instant</div></div>
+  </div>
+
+</div>
+</div><!-- /page progression -->
 
 <div class="modal-overlay hidden" id="modalOverlay">
   <div class="modal">
+    <button class="sound-toggle" id="soundToggle" onclick="toggleSound()">🔊 Son</button>
     <div class="modal-ex-name" id="timerExName"></div>
     <div class="phase-badge" id="phaseBadge"></div>
     <div class="timer-ring-wrap">
@@ -140,6 +274,117 @@ const WEEKS=[{num:1,title:"Activation & Fondations",subtitle:"Mise en route prog
 
 let aW=0,aS=0,tEx=null,tPhase='idle',tSet=1,tLeft=0,tRunning=false,tInt=null;
 const C=2*Math.PI*54;
+
+// ─── SOUND ENGINE (Web Audio API) ────────────────────────────────────────────
+let audioCtx=null, soundEnabled=true;
+function getCtx(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+
+function playTone(freq,type,duration,vol,fadeOut){
+  try{
+    const ctx=getCtx();
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.connect(g);g.connect(ctx.destination);
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,ctx.currentTime);
+    g.gain.setValueAtTime(vol||0.3,ctx.currentTime);
+    if(fadeOut)g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+duration);
+    o.start(ctx.currentTime);o.stop(ctx.currentTime+duration);
+  }catch(e){}
+}
+
+function playSequence(notes){
+  // notes = [{freq, type, dur, vol, delay}]
+  try{
+    const ctx=getCtx();
+    notes.forEach(n=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.connect(g);g.connect(ctx.destination);
+      o.type=n.type||'sine';
+      o.frequency.setValueAtTime(n.freq,ctx.currentTime+n.delay);
+      g.gain.setValueAtTime(n.vol||0.25,ctx.currentTime+n.delay);
+      g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+n.delay+n.dur);
+      o.start(ctx.currentTime+n.delay);
+      o.stop(ctx.currentTime+n.delay+n.dur+0.05);
+    });
+  }catch(e){}
+}
+
+// 🟢 Début de série — bips montants énergiques
+function soundStart(){
+  if(!soundEnabled)return;
+  playSequence([
+    {freq:440,type:'square',dur:.08,vol:.15,delay:0},
+    {freq:550,type:'square',dur:.08,vol:.18,delay:.1},
+    {freq:660,type:'square',dur:.15,vol:.22,delay:.2},
+  ]);
+}
+
+// 🔴 Fin de série — bip descendant
+function soundEndWork(){
+  if(!soundEnabled)return;
+  playSequence([
+    {freq:660,type:'sine',dur:.12,vol:.25,delay:0},
+    {freq:440,type:'sine',dur:.2,vol:.2,delay:.13},
+  ]);
+}
+
+// 🟡 Début du repos — son grave doux
+function soundRest(){
+  if(!soundEnabled)return;
+  playSequence([
+    {freq:300,type:'sine',dur:.15,vol:.2,delay:0},
+    {freq:250,type:'sine',dur:.3,vol:.15,delay:.16},
+  ]);
+}
+
+// ⚠️ Countdown (3, 2, 1) — bip court et sec
+function soundCountdown(){
+  if(!soundEnabled)return;
+  playTone(880,'square',.06,.18,false);
+}
+
+// 🎉 Exercice terminé — petite fanfare joyeuse
+function soundFinish(){
+  if(!soundEnabled)return;
+  playSequence([
+    {freq:523,type:'triangle',dur:.12,vol:.25,delay:0},
+    {freq:659,type:'triangle',dur:.12,vol:.25,delay:.13},
+    {freq:784,type:'triangle',dur:.12,vol:.25,delay:.26},
+    {freq:1047,type:'triangle',dur:.3,vol:.3,delay:.39},
+    {freq:784,type:'triangle',dur:.1,vol:.2,delay:.7},
+    {freq:1047,type:'triangle',dur:.4,vol:.3,delay:.82},
+  ]);
+}
+
+// ─── SPEECH SYNTHESIS ────────────────────────────────────────────────────────
+function speak(text){
+  if(!soundEnabled)return;
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='fr-FR';
+  u.rate=0.95;
+  u.pitch=1.05;
+  u.volume=1;
+  // Pick a French voice if available
+  const voices=window.speechSynthesis.getVoices();
+  const frVoice=voices.find(v=>v.lang.startsWith('fr'));
+  if(frVoice)u.voice=frVoice;
+  window.speechSynthesis.speak(u);
+}
+
+// Preload voices (some browsers need this trigger)
+if(window.speechSynthesis){
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+}
+
+function toggleSound(){
+  soundEnabled=!soundEnabled;
+  if(!soundEnabled)window.speechSynthesis&&window.speechSynthesis.cancel();
+  const btn=document.getElementById('soundToggle');
+  btn.textContent=soundEnabled?'🔊 Son':'🔇 Muet';
+  btn.classList.toggle('muted',!soundEnabled);
+}
 
 function fmt(s){if(s>=60){const m=Math.floor(s/60),r=s%60;return r?m+'min '+r+'s':m+' min';}return s+'s';}
 function ha(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
@@ -218,6 +463,8 @@ function updateTimer(){
 function timerStart(){
   if(tPhase==='idle')tPhase='work';
   tRunning=true;
+  soundStart();
+  speak('Exercice');
   const btn=document.getElementById('btnStart');
   btn.textContent='⏸ Pause';btn.style.background='rgba(248,113,113,.18)';btn.style.color='#f87171';btn.onclick=timerPause;
   tick();
@@ -238,17 +485,185 @@ function tick(){
   tInt=setInterval(()=>{
     if(!tRunning){clearInterval(tInt);return;}
     tLeft--;
+    // countdown beeps at 3, 2, 1
+    if(tLeft===3||tLeft===2||tLeft===1) soundCountdown();
     if(tLeft<=0){
       clearInterval(tInt);
       if(tPhase==='work'){
-        if(tEx.restTime>0&&tSet<tEx.sets){tPhase='rest';tLeft=tEx.restTime;tRunning=true;updateTimer();tick();}
-        else if(tSet<tEx.sets){tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;updateTimer();}
-        else{tPhase='done';tRunning=false;updateTimer();}
-      }else if(tPhase==='rest'){tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;updateTimer();}
+        if(tEx.restTime>0&&tSet<tEx.sets){
+          soundRest();
+          speak('Repos');
+          tPhase='rest';tLeft=tEx.restTime;tRunning=true;updateTimer();tick();
+        }else if(tSet<tEx.sets){
+          soundEndWork();
+          tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;
+          const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;
+          btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;
+          updateTimer();
+        }else{
+          soundFinish();
+          speak('Exercice terminé. Bravo !');
+          tPhase='done';tRunning=false;updateTimer();
+        }
+      }else if(tPhase==='rest'){
+        soundStart();
+        speak('Exercice');
+        tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;
+        const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;
+        btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;
+        updateTimer();
+      }
       return;
     }
     updateTimer();
   },1000);
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────────────────────────
+function showPage(page){
+  document.getElementById('pageProgramme').classList.toggle('active',page==='programme');
+  document.getElementById('pageProgression').classList.toggle('active',page==='progression');
+  document.getElementById('tabProg').classList.toggle('active',page==='programme');
+  document.getElementById('tabSuivi').classList.toggle('active',page==='progression');
+  if(page==='progression')renderProgression();
+}
+
+// ─── PROGRESSION DATA ────────────────────────────────────────────────────────
+function loadLogs(){try{return JSON.parse(localStorage.getItem('prog_logs')||'[]');}catch{return[];}}
+function saveLogs(l){localStorage.setItem('prog_logs',JSON.stringify(l));}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('inputDate').value=new Date().toISOString().split('T')[0];
+});
+
+function toggleInputUnit(){
+  const t=document.getElementById('inputType').value;
+  document.getElementById('groupExercice').style.display=t==='reps'?'block':'none';
+  document.getElementById('groupVal').style.display=t==='seance'?'none':'block';
+  const lbl=document.getElementById('valLabel');
+  if(t==='poids')lbl.textContent='Kg';
+  else if(t==='planche')lbl.textContent='Secondes';
+  else if(t==='reps')lbl.textContent='Reps';
+}
+
+function addLog(){
+  const type=document.getElementById('inputType').value;
+  const date=document.getElementById('inputDate').value;
+  if(!date){alert('Choisis une date !');return;}
+  const logs=loadLogs();
+  if(type==='seance'){
+    logs.push({type,date,val:1});
+  }else{
+    const val=parseFloat(document.getElementById('inputVal').value);
+    if(isNaN(val)||val<=0){alert('Saisis une valeur valide !');return;}
+    const exercice=type==='reps'?document.getElementById('inputExercice').value:null;
+    logs.push({type,date,val,exercice});
+  }
+  logs.sort((a,b)=>a.date.localeCompare(b.date));
+  saveLogs(logs);
+  document.getElementById('inputVal').value='';
+  renderProgression();
+}
+
+function deleteLog(idx){const logs=loadLogs();logs.splice(idx,1);saveLogs(logs);renderProgression();}
+function fmtDate(ds){const[y,m,d]=ds.split('-');return d+'/'+m+'/'+y.slice(2);}
+
+// ─── RENDER PROGRESSION ──────────────────────────────────────────────────────
+let activeRepsEx=null;
+
+function renderProgression(){
+  const logs=loadLogs();
+  renderKPIs(logs);
+  renderChart('poids',logs.filter(l=>l.type==='poids'),'#60a5fa','kg','chartPoids');
+  renderChart('planche',logs.filter(l=>l.type==='planche'),'#4ade80','s','chartPlanche');
+  renderRepsTabs(logs);
+  renderHistory(logs);
+}
+
+function renderKPIs(logs){
+  const pw=logs.filter(l=>l.type==='poids');
+  if(pw.length){
+    const last=pw[pw.length-1].val,first=pw[0].val;
+    document.getElementById('kpiPoids').textContent=last+'kg';
+    const diff=(last-first).toFixed(1),el=document.getElementById('kpiPoidsDelta');
+    if(pw.length<2){el.textContent='Première mesure';el.className='kpi-delta neu';}
+    else if(diff<0){el.textContent='▼ '+Math.abs(diff)+'kg depuis le début';el.className='kpi-delta pos';}
+    else if(diff>0){el.textContent='▲ +'+diff+'kg depuis le début';el.className='kpi-delta neg';}
+    else{el.textContent='Stable';el.className='kpi-delta neu';}
+  }
+  const pl=logs.filter(l=>l.type==='planche');
+  if(pl.length){
+    const best=Math.max(...pl.map(l=>l.val)),last=pl[pl.length-1].val;
+    document.getElementById('kpiPlanche').textContent=best+'s';
+    const el=document.getElementById('kpiPlancheDelta');
+    if(pl.length<2){el.textContent='Première mesure';el.className='kpi-delta neu';}
+    else{const diff=last-pl[pl.length-2].val;el.textContent=diff>=0?'▲ +'+diff+'s':'▼ '+diff+'s';el.className=diff>=0?'kpi-delta pos':'kpi-delta neg';}
+  }
+  const reps=logs.filter(l=>l.type==='reps');
+  if(reps.length){
+    document.getElementById('kpiReps').textContent=Math.max(...reps.map(l=>l.val));
+    document.getElementById('kpiRepsDelta').textContent=reps[reps.length-1].exercice||'';
+    document.getElementById('kpiRepsDelta').className='kpi-delta neu';
+  }
+  document.getElementById('kpiSeances').textContent=logs.filter(l=>l.type==='seance').length;
+}
+
+function renderChart(type,data,color,unit,containerId){
+  const el=document.getElementById(containerId);
+  if(!data||data.length<2){el.innerHTML='<div class="chart-empty">Ajoute au moins 2 mesures pour voir le graphique</div>';return;}
+  const W=Math.max(el.offsetWidth||300,280),H=150;
+  const vals=data.map(d=>d.val),minV=Math.min(...vals),maxV=Math.max(...vals);
+  const pad={t:16,r:16,b:28,l:44};
+  const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+  const xStep=data.length>1?cW/(data.length-1):cW;
+  const range=maxV-minV||1;
+  const pts=data.map((d,i)=>({x:pad.l+i*xStep,y:pad.t+cH-(((d.val-minV)/range)*cH)}));
+  const path=pts.map((p,i)=>i===0?`M${p.x},${p.y}`:`L${p.x},${p.y}`).join(' ');
+  const area=`${path} L${pts[pts.length-1].x},${pad.t+cH} L${pts[0].x},${pad.t+cH} Z`;
+  const yL=[minV,(minV+maxV)/2,maxV].map(v=>`<text x="${pad.l-6}" y="${pad.t+cH-(((v-minV)/range)*cH)+4}" text-anchor="end" fill="#4a5568" font-size="10" font-family="DM Sans">${type==='poids'?v.toFixed(1):Math.round(v)}</text>`).join('');
+  const xIdx=[0,Math.floor((data.length-1)/2),data.length-1].filter((v,i,a)=>a.indexOf(v)===i);
+  const xL=xIdx.map(i=>`<text x="${pts[i].x}" y="${H-6}" text-anchor="middle" fill="#4a5568" font-size="9" font-family="DM Sans">${fmtDate(data[i].date)}</text>`).join('');
+  const dots=pts.map((p,i)=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${color}" stroke="#0e1420" stroke-width="2"><title>${data[i].val}${unit} · ${fmtDate(data[i].date)}</title></circle>`).join('');
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" class="chart-svg" style="overflow:visible">
+    <defs><linearGradient id="g_${containerId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".3"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#g_${containerId})"/>
+    <path d="${path}" stroke="${color}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    ${yL}${xL}${dots}
+  </svg>`;
+}
+
+function renderRepsTabs(logs){
+  const repsLogs=logs.filter(l=>l.type==='reps');
+  const exos=[...new Set(repsLogs.map(l=>l.exercice))].filter(Boolean);
+  if(!exos.length){
+    document.getElementById('repsTabs').innerHTML='';
+    document.getElementById('chartReps').innerHTML='<div class="chart-empty">Ajoute tes premières mesures de reps !</div>';
+    return;
+  }
+  if(!activeRepsEx||!exos.includes(activeRepsEx))activeRepsEx=exos[0];
+  document.getElementById('repsTabs').innerHTML=exos.map(e=>`<button class="seg-btn ${e===activeRepsEx?'active':''}" onclick="setRepsEx('${e}')">${e}</button>`).join('');
+  renderChart('reps',repsLogs.filter(l=>l.exercice===activeRepsEx),'#f97316','reps','chartReps');
+}
+function setRepsEx(ex){activeRepsEx=ex;renderRepsTabs(loadLogs());}
+
+function renderHistory(logs){
+  const el=document.getElementById('logEntries');
+  if(!logs.length){el.innerHTML='<div style="padding:16px;font-size:12px;color:var(--muted);text-align:center;font-style:italic">Aucune entrée pour l\'instant</div>';return;}
+  const icons={poids:'⚖️',planche:'🧘',reps:'💪',seance:'✅'};
+  const bg={poids:'rgba(96,165,250,.15)',planche:'rgba(74,222,128,.15)',reps:'rgba(249,115,22,.15)',seance:'rgba(167,139,250,.15)'};
+  const tc={poids:'#60a5fa',planche:'#4ade80',reps:'#f97316',seance:'#a78bfa'};
+  const units={poids:'kg',planche:'s',reps:'reps',seance:''};
+  el.innerHTML=[...logs].reverse().map((l,ri)=>{
+    const i=logs.length-1-ri;
+    const val=l.type==='seance'?'Séance ✓':l.val+(units[l.type]?' '+units[l.type]:'');
+    const sub=l.exercice?' · '+l.exercice:'';
+    return`<div class="log-entry">
+      <span class="log-date">${fmtDate(l.date)}</span>
+      <span><span class="log-badge" style="background:${bg[l.type]};color:${tc[l.type]}">${icons[l.type]}</span>${sub}</span>
+      <span class="log-val">${val}</span>
+      <button class="log-del" onclick="deleteLog(${i})">✕</button>
+    </div>`;
+  }).join('');
 }
 
 render();
