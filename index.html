@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Programme Entraînement 4 Semaines</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:#080b12; --surface:#0e1420; --surface2:#141c2e;
+    --border:rgba(255,255,255,0.07); --text:#e2e8f0; --muted:#4a5568;
+    --green:#4ade80; --blue:#60a5fa; --orange:#f97316; --purple:#a78bfa;
+    --red:#f87171; --yellow:#fbbf24;
+    --wc:#4ade80; --wc-alpha:rgba(74,222,128,0.13); --wc-border:rgba(74,222,128,0.35); --wc-btn:rgba(74,222,128,0.06);
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;padding-bottom:60px;
+    background-image:radial-gradient(ellipse at 20% 0%,rgba(96,165,250,.06) 0%,transparent 60%),radial-gradient(ellipse at 80% 100%,rgba(167,139,250,.05) 0%,transparent 60%)}
+  .header{background:linear-gradient(180deg,#0d1525,#080b12);border-bottom:1px solid var(--border);padding:28px 20px 22px;text-align:center;position:sticky;top:0;z-index:10;backdrop-filter:blur(12px)}
+  .header-label{font-family:'Barlow Condensed',sans-serif;font-size:11px;letter-spacing:4px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+  .header h1{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,var(--green),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .header-sub{font-size:12px;color:#718096;margin-top:5px}
+  .week-tabs{display:flex;gap:8px;padding:16px 16px 0;overflow-x:auto;scrollbar-width:none}
+  .week-tabs::-webkit-scrollbar{display:none}
+  .week-btn{flex:1 1 0;min-width:70px;padding:10px 6px;border-radius:12px;border:2px solid var(--border);background:rgba(255,255,255,.03);color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;line-height:1.2;text-align:center}
+  .week-btn small{display:block;font-size:9px;font-weight:400;opacity:.7;font-family:'DM Sans',sans-serif}
+  .week-btn.active{background:var(--wc-alpha);border-color:var(--wc);color:var(--wc)}
+  .week-header{margin:12px 16px 0;padding:14px 18px;border-radius:14px;border:1px solid var(--border);background:linear-gradient(135deg,var(--wc-alpha),transparent)}
+  .week-header-label{font-size:10px;letter-spacing:2px;color:var(--wc);text-transform:uppercase;opacity:.8;font-family:'Barlow Condensed',sans-serif}
+  .week-header h2{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:800;color:#f1f5f9;margin-top:2px}
+  .week-header p{font-size:12px;color:#718096;margin-top:2px}
+  .session-tabs{display:flex;gap:7px;padding:12px 16px 0;overflow-x:auto;scrollbar-width:none}
+  .session-tabs::-webkit-scrollbar{display:none}
+  .session-btn{white-space:nowrap;padding:7px 13px;border-radius:30px;border:1.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+  .session-btn.active{border-color:var(--wc);background:var(--wc-alpha);color:#f1f5f9}
+  .session-bar{margin:10px 16px 0;padding:13px 15px;border-radius:14px;background:var(--surface);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  .session-bar h3{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800}
+  .session-bar p{font-size:11px;color:var(--muted);margin-top:2px}
+  .duration-badge{padding:5px 12px;border-radius:20px;background:var(--wc-alpha);border:1px solid var(--wc-border);color:var(--wc);font-weight:700;font-size:12px;white-space:nowrap}
+  .exercises{padding:10px 16px 0}
+  .exercise-card{margin-bottom:10px;border-radius:14px;border:1px solid var(--border);background:var(--surface);overflow:hidden;animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .exercise-body{display:flex;gap:12px;padding:13px}
+  .ex-img{width:74px;height:74px;border-radius:10px;background:var(--surface2);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:28px}
+  .ex-img img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+  .ex-info{flex:1;min-width:0}
+  .ex-name{font-weight:600;font-size:13px;color:#f1f5f9;line-height:1.3;margin-bottom:7px}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px}
+  .tag{font-size:11px;padding:3px 8px;border-radius:6px;font-weight:600}
+  .tag-sets{background:var(--wc-alpha);color:var(--wc)}
+  .tag-reps{background:rgba(255,255,255,.07);color:#cbd5e1}
+  .tag-work{background:rgba(74,222,128,.12);color:var(--green)}
+  .tag-rest{background:rgba(248,113,113,.12);color:var(--red)}
+  .ex-tip{font-size:11px;color:var(--muted);font-style:italic;line-height:1.4}
+  .timer-btn{width:100%;padding:9px;border:none;border-top:1px solid rgba(255,255,255,.06);background:var(--wc-btn);color:var(--wc);font-weight:600;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s;font-family:'DM Sans',sans-serif}
+  .timer-btn:hover{background:var(--wc-alpha)}
+  .tips-box{margin:16px 16px 0;padding:14px 15px;border-radius:14px;background:rgba(251,191,36,.05);border:1px solid rgba(251,191,36,.18)}
+  .tips-title{font-size:12px;font-weight:700;color:var(--yellow);margin-bottom:8px}
+  .tips-box p{font-size:11px;color:#718096;line-height:1.7}
+  .footer{margin:14px 16px 0;text-align:center;font-size:10px;color:#1e293b}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;animation:overlayIn .2s ease}
+  @keyframes overlayIn{from{opacity:0}to{opacity:1}}
+  .modal{background:#0c1525;border-radius:24px;padding:28px 24px;border:2px solid rgba(96,165,250,.3);max-width:320px;width:100%;text-align:center;box-shadow:0 0 60px rgba(96,165,250,.1);animation:modalIn .25s ease}
+  @keyframes modalIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+  .modal-ex-name{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .phase-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 14px;border-radius:20px;font-weight:700;font-size:11px;letter-spacing:1.5px;margin-bottom:22px;font-family:'Barlow Condensed',sans-serif}
+  .timer-ring-wrap{position:relative;width:140px;height:140px;margin:0 auto 20px}
+  .timer-ring-wrap svg{transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:9}
+  .ring-fg{fill:none;stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .95s linear,stroke .3s}
+  .timer-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .timer-number{font-family:'Barlow Condensed',sans-serif;font-size:44px;font-weight:900;color:#f1f5f9;line-height:1}
+  .timer-label{font-size:11px;color:var(--muted)}
+  .timer-info{display:flex;gap:8px;justify-content:center;margin-bottom:18px}
+  .timer-info-chip{padding:6px 12px;border-radius:8px;font-size:11px;font-weight:600}
+  .timer-controls{display:flex;gap:8px;margin-bottom:10px}
+  .btn-primary{flex:1;padding:13px;border-radius:12px;border:none;font-weight:700;font-size:15px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
+  .btn-reset{padding:13px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#64748b;font-size:16px;cursor:pointer}
+  .btn-close{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.07);background:transparent;color:#475569;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif}
+  .btn-close:hover{color:#94a3b8}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-label">Programme Personnalisé · Maison</div>
+  <h1>4 SEMAINES D'ENTRAÎNEMENT</h1>
+  <div class="header-sub">🎯 Gras ventral &nbsp;·&nbsp; 💪 Force &nbsp;·&nbsp; 🏃 Endurance &nbsp;·&nbsp; 42 ans · 84kg · 1m84</div>
+</div>
+
+<div class="week-tabs" id="weekTabs"></div>
+<div class="week-header" id="weekHeader">
+  <div class="week-header-label" id="weekLabel"></div>
+  <h2 id="weekTitle"></h2>
+  <p id="weekSubtitle"></p>
+</div>
+<div class="session-tabs" id="sessionTabs"></div>
+<div class="session-bar">
+  <div><h3 id="sessionType"></h3><p id="sessionMeta"></p></div>
+  <div class="duration-badge" id="sessionDuration"></div>
+</div>
+<div class="exercises" id="exerciseList"></div>
+
+<div class="tips-box">
+  <div class="tips-title">⚡ Conseils du programme</div>
+  <p>🥤 Bois 2L d'eau par jour minimum<br>
+     😴 8h de sommeil = récupération maximale<br>
+     🥗 Déficit calorique léger (~300 kcal/j) pour perdre du gras<br>
+     📈 Note tes séries/reps pour progresser chaque semaine<br>
+     🧘 5 min d'étirements après chaque séance</p>
+</div>
+<div class="footer">Programme adapté · 42 ans · 84kg · 1m84 · Matériel maison</div>
+
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-ex-name" id="timerExName"></div>
+    <div class="phase-badge" id="phaseBadge"></div>
+    <div class="timer-ring-wrap">
+      <svg width="140" height="140">
+        <circle class="ring-bg" cx="70" cy="70" r="54"/>
+        <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="54"/>
+      </svg>
+      <div class="timer-center">
+        <span class="timer-number" id="timerNum">—</span>
+        <span class="timer-label" id="timerLbl">secondes</span>
+      </div>
+    </div>
+    <div class="timer-info" id="timerInfo"></div>
+    <div class="timer-controls">
+      <button class="btn-primary" id="btnStart">▶ Démarrer</button>
+      <button class="btn-reset" onclick="timerReset()" title="Reset">↺</button>
+    </div>
+    <button class="btn-close" onclick="closeTimer()">Fermer</button>
+  </div>
+</div>
+
+<script>
+const WEEKS=[{num:1,title:"Activation & Fondations",subtitle:"Mise en route progressive",color:"#4ade80",sessions:[{day:"Lundi",type:"Force + Ventre",icon:"💪",duration:"45 min",exercises:[{name:"Échauffement corde à sauter",sets:1,reps:null,workTime:180,restTime:0,tip:"Rythme lent, genoux souples",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Squat avec haltères 10kg",sets:3,reps:12,workTime:40,restTime:60,tip:"Dos droit, genoux dans l'axe des pieds",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/05/dumbbell-squat.gif"},{name:"Planche (Plank)",sets:3,reps:null,workTime:30,restTime:45,tip:"Corps aligné, ne pas lever les fesses",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Mountain Climbers",sets:3,reps:20,workTime:35,restTime:45,tip:"Ventre gainé, rythme modéré",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"},{name:"Curl biceps haltères 10kg",sets:3,reps:12,workTime:40,restTime:60,tip:"Coudes fixes contre le corps",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-bicep-curl.gif"},{name:"Crunchs classiques",sets:3,reps:20,workTime:35,restTime:45,tip:"Ne pas tirer sur le cou",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]},{day:"Mardi",type:"Cardio & Endurance",icon:"🏃",duration:"35 min",exercises:[{name:"Corde à sauter – intervalles",sets:8,reps:null,workTime:30,restTime:30,tip:"Monter en intensité progressivement",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Burpees",sets:3,reps:10,workTime:45,restTime:60,tip:"Saut explosif, réception souple",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Jumping Jacks",sets:3,reps:30,workTime:40,restTime:45,tip:"Rythme soutenu",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Gainage latéral (chaque côté)",sets:3,reps:null,workTime:25,restTime:30,tip:"Bassin bien aligné",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"}]},{day:"Jeudi",type:"Haut du Corps",icon:"🏋️",duration:"50 min",exercises:[{name:"Développé épaules haltères 10kg",sets:4,reps:10,workTime:40,restTime:75,tip:"Pousser vers le haut sans creuser les reins",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-shoulder-press.gif"},{name:"Rowing haltères 12kg (1 bras)",sets:3,reps:12,workTime:45,restTime:60,tip:"Tirer le coude vers le haut, dos plat",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/one-arm-dumbbell-row.gif"},{name:"Pompes classiques",sets:4,reps:12,workTime:40,restTime:60,tip:"Corps droit, descendre la poitrine au sol",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/push-up.gif"},{name:"Extension triceps haltère 10kg",sets:3,reps:12,workTime:40,restTime:60,tip:"Coudes serrés, mvt contrôlé",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/07/dumbbell-tricep-extension.gif"},{name:"Russian Twist haltère 10kg",sets:3,reps:20,workTime:35,restTime:45,tip:"Pieds décollés pour plus de difficulté",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Russian-Twist.gif"}]},{day:"Vendredi",type:"Bas du Corps + Core",icon:"🦵",duration:"45 min",exercises:[{name:"Fentes marchées haltères 10kg",sets:3,reps:12,workTime:45,restTime:75,tip:"Genou avant à 90°, ne pas dépasser l'orteil",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-walking-lunges.gif"},{name:"Soulevé de terre roumain 12kg",sets:4,reps:10,workTime:40,restTime:75,tip:"Dos plat, hanches en arrière",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-romanian-deadlift.gif"},{name:"Squat élastique + pause basse",sets:3,reps:15,workTime:50,restTime:60,tip:"2s en bas, monter explosif",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Squat.gif"},{name:"Relevé de jambes allongé",sets:3,reps:15,workTime:35,restTime:45,tip:"Bas du dos plaqué au sol",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Leg-Raises.gif"},{name:"Mountain climbers lents",sets:3,reps:null,workTime:30,restTime:40,tip:"Concentré sur le gainage",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]},{day:"Samedi",type:"HIIT Brûleur de graisses",icon:"🔥",duration:"30 min",exercises:[{name:"Circuit Burpees + Corde à sauter",sets:5,reps:null,workTime:70,restTime:60,tip:"10 burpees + 40s corde, pas de pause dans le round",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Planche dynamique (in-out)",sets:3,reps:null,workTime:30,restTime:30,tip:"Rentrer/sortir les pieds en rythme",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Squat jump",sets:3,reps:12,workTime:35,restTime:60,tip:"Atterrir genoux souples",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Squat.gif"}]}]},{num:2,title:"Montée en Charge",subtitle:"On augmente l'intensité",color:"#60a5fa",sessions:[{day:"Lundi",type:"Force + Ventre",icon:"💪",duration:"50 min",exercises:[{name:"Corde à sauter – échauffement",sets:1,reps:null,workTime:240,restTime:0,tip:"Accélérer la 3e et 4e minute",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Squat haltères 12kg",sets:4,reps:12,workTime:45,restTime:75,tip:"Descendre sous les 90°",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/05/dumbbell-squat.gif"},{name:"Planche progressée",sets:3,reps:null,workTime:45,restTime:45,tip:"Ajouter un léger balancement avant/arrière",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Mountain Climbers rapides",sets:4,reps:30,workTime:40,restTime:45,tip:"Accélérer le rythme vs semaine 1",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"},{name:"Curl biceps haltères 12kg",sets:4,reps:10,workTime:40,restTime:60,tip:"Supination complète en haut",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-bicep-curl.gif"},{name:"Crunchs + toucher talons",sets:3,reps:20,workTime:45,restTime:45,tip:"Alterner les deux exercices sans pause",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]},{day:"Mardi",type:"Cardio intensifié",icon:"🏃",duration:"40 min",exercises:[{name:"Tabata corde à sauter",sets:8,reps:null,workTime:20,restTime:10,tip:"Le tabata est plus intense que les intervalles",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Burpees + saut groupé",sets:4,reps:10,workTime:50,restTime:60,tip:"Ajouter un saut groupé en fin de burpee",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Step-up sur chaise (alterné)",sets:3,reps:15,workTime:50,restTime:60,tip:"Poser tout le pied sur la chaise",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Squat.gif"},{name:"Gainage latéral progressé",sets:3,reps:null,workTime:35,restTime:30,tip:"+10s vs semaine 1",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"}]},{day:"Jeudi",type:"Haut du Corps intensifié",icon:"🏋️",duration:"55 min",exercises:[{name:"Développé épaules 12kg",sets:4,reps:10,workTime:40,restTime:75,tip:"+2kg vs semaine 1",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-shoulder-press.gif"},{name:"Rowing haltères 12kg (2 bras)",sets:4,reps:12,workTime:45,restTime:75,tip:"Contracter les omoplates en haut",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/one-arm-dumbbell-row.gif"},{name:"Pompes pieds surélevés",sets:4,reps:10,workTime:40,restTime:60,tip:"Pieds sur canapé ou chaise",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/push-up.gif"},{name:"Extension triceps 12kg",sets:3,reps:12,workTime:40,restTime:60,tip:"Mouvement lent et contrôlé",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/07/dumbbell-tricep-extension.gif"},{name:"Russian Twist 12kg + pieds levés",sets:3,reps:24,workTime:45,restTime:45,tip:"Maintenir les pieds décollés tout le set",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Russian-Twist.gif"}]},{day:"Vendredi",type:"Bas du Corps chargé",icon:"🦵",duration:"50 min",exercises:[{name:"Fentes statiques haltères 12kg",sets:4,reps:10,workTime:45,restTime:75,tip:"Version statique = plus intense",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-walking-lunges.gif"},{name:"Soulevé de terre roumain 12kg x2",sets:4,reps:12,workTime:45,restTime:75,tip:"Bien sentir l'étirement ischio",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-romanian-deadlift.gif"},{name:"Squat sumo élastique",sets:3,reps:15,workTime:50,restTime:60,tip:"Pieds écartés, orteils vers l'extérieur",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Squat.gif"},{name:"Relevé de jambes + hip thrust",sets:3,reps:15,workTime:45,restTime:45,tip:"Enchaîner sans pause",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Leg-Raises.gif"}]},{day:"Samedi",type:"HIIT + Core ciblé",icon:"🔥",duration:"35 min",exercises:[{name:"AMRAP 15 min (Burpees/Squats/MC)",sets:1,reps:null,workTime:900,restTime:0,tip:"10 burpees / 10 squats jump / 20 mountain climbers – autant de rounds que possible",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Planche + rotation de hanche",sets:3,reps:null,workTime:30,restTime:30,tip:"Descendre les hanches droite/gauche",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Crunchs vélo",sets:3,reps:30,workTime:45,restTime:40,tip:"Lent = plus efficace",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]}]},{num:3,title:"Intensification",subtitle:"Poussez vos limites",color:"#f97316",sessions:[{day:"Lundi",type:"Full Body + Brûle-graisses",icon:"🔥",duration:"55 min",exercises:[{name:"Corde à sauter – double saut",sets:1,reps:null,workTime:300,restTime:0,tip:"30s double / 30s simple – brûle 2x plus",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Squat + curl + press 10kg (complexe)",sets:4,reps:10,workTime:55,restTime:90,tip:"3 mouvements enchaînés sans poser les haltères",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/05/dumbbell-squat.gif"},{name:"Planche 60s",sets:4,reps:null,workTime:60,restTime:45,tip:"Visualise ton nombril vers la colonne",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Burpees + Mountain Climbers (superset)",sets:4,reps:null,workTime:50,restTime:75,tip:"8 burpees + 20 MC enchaînés direct",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Curl haltères 12kg (dropset)",sets:3,reps:20,workTime:50,restTime:75,tip:"10 reps 12kg puis 10 reps 10kg sans repos",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-bicep-curl.gif"}]},{day:"Mardi",type:"Cardio HIIT avancé",icon:"⚡",duration:"40 min",exercises:[{name:"Tabata corde à sauter",sets:10,reps:null,workTime:20,restTime:10,tip:"+2 rounds vs semaine 2",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Sprint sur place",sets:5,reps:null,workTime:30,restTime:30,tip:"Genoux hauts, bras actifs",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Burpees 30s max",sets:5,reps:null,workTime:30,restTime:45,tip:"Objectif : +1 rep vs semaine passée",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"}]},{day:"Jeudi",type:"Force maximale",icon:"💪",duration:"60 min",exercises:[{name:"Développé épaules 12kg (tempo lent)",sets:4,reps:8,workTime:50,restTime:90,tip:"Tempo 2-0-4 : monter 2s, descendre 4s",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-shoulder-press.gif"},{name:"Rowing 12kg + Pompes (superset)",sets:4,reps:null,workTime:55,restTime:90,tip:"10 rowing puis 12 pompes sans poser",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/one-arm-dumbbell-row.gif"},{name:"Pompes diamant",sets:3,reps:10,workTime:35,restTime:75,tip:"Mains serrées en diamant, cible les triceps",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/push-up.gif"},{name:"Russian Twist 12kg + Crunchs vélo",sets:3,reps:null,workTime:55,restTime:60,tip:"24 Russian Twist + 20 crunchs vélo enchaînés",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Russian-Twist.gif"}]},{day:"Vendredi",type:"Bas du Corps intensif",icon:"🦵",duration:"55 min",exercises:[{name:"Fentes sautées",sets:4,reps:12,workTime:50,restTime:90,tip:"Saut en changeant de jambe = pliométrique",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-walking-lunges.gif"},{name:"Deadlift 12kg + Good morning élastique",sets:4,reps:null,workTime:55,restTime:90,tip:"10 deadlift + 12 good morning enchaînés",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-romanian-deadlift.gif"},{name:"Pistol squat assisté",sets:3,reps:8,workTime:50,restTime:75,tip:"S'aider d'un élastique ou du mur",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Squat.gif"},{name:"Hip thrust + Relevé de jambes",sets:3,reps:null,workTime:50,restTime:60,tip:"20 hip thrust + 15 relevés de jambes",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Leg-Raises.gif"}]},{day:"Samedi",type:"Circuit brûleur max",icon:"🔥",duration:"35 min",exercises:[{name:"AMRAP 20 min – Circuit 6 exos",sets:1,reps:null,workTime:1200,restTime:0,tip:"Burpees / Squat jump / MC / Planche 30s / Russian twist / Jumping jacks – 10 reps chaque, 90s entre rounds",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"}]}]},{num:4,title:"Décharge Active",subtitle:"Consolider les gains",color:"#a78bfa",sessions:[{day:"Lundi",type:"Force modérée + Core",icon:"💪",duration:"45 min",exercises:[{name:"Squat haltères 10kg (volume réduit)",sets:3,reps:10,workTime:35,restTime:75,tip:"Semaine de décharge : -20% de volume",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/05/dumbbell-squat.gif"},{name:"Pompes classiques",sets:3,reps:10,workTime:35,restTime:60,tip:"Focus sur la forme parfaite",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/push-up.gif"},{name:"Planche 45s",sets:3,reps:null,workTime:45,restTime:45,tip:"Respiration profonde, corps relâché",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"},{name:"Curl biceps 10kg",sets:3,reps:10,workTime:35,restTime:60,tip:"Mouvement propre, pas de triche",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-bicep-curl.gif"},{name:"Mountain Climbers doux",sets:3,reps:20,workTime:35,restTime:40,tip:"Rythme doux, focus sur le gainage",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]},{day:"Mercredi",type:"Cardio léger",icon:"🏃",duration:"30 min",exercises:[{name:"Corde à sauter – rythme confort",sets:1,reps:null,workTime:900,restTime:0,tip:"Pas de sprint, juste maintenir le flux",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Jumping Jacks",sets:3,reps:25,workTime:35,restTime:30,tip:"FC basse, récupération active",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Jumping-Jack.gif"},{name:"Gainage ventral + latéral",sets:2,reps:null,workTime:30,restTime:30,tip:"Finir sur une bonne note",img:"https://fitnessprogramer.com/wp-content/uploads/2021/06/Side-Plank.gif"}]},{day:"Vendredi",type:"Full Body léger",icon:"🌿",duration:"40 min",exercises:[{name:"Fentes marchées 10kg",sets:3,reps:10,workTime:40,restTime:75,tip:"Bien s'étirer à chaque fente",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-walking-lunges.gif"},{name:"Soulevé de terre roumain 10kg",sets:3,reps:10,workTime:35,restTime:75,tip:"Conserver la technique parfaite",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/dumbbell-romanian-deadlift.gif"},{name:"Rowing 1 bras 12kg",sets:3,reps:10,workTime:40,restTime:60,tip:"Mouvement lent et maîtrisé",img:"https://www.inspireusafoundation.org/wp-content/uploads/2022/04/one-arm-dumbbell-row.gif"},{name:"Russian Twist léger",sets:3,reps:20,workTime:35,restTime:45,tip:"Sans haltère si besoin",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/Russian-Twist.gif"},{name:"Crunchs lents",sets:3,reps:15,workTime:30,restTime:45,tip:"Finir le mois en beauté 💪",img:"https://fitnessprogramer.com/wp-content/uploads/2021/02/CURL-UP.gif"}]}]}];
+
+let aW=0,aS=0,tEx=null,tPhase='idle',tSet=1,tLeft=0,tRunning=false,tInt=null;
+const C=2*Math.PI*54;
+
+function fmt(s){if(s>=60){const m=Math.floor(s/60),r=s%60;return r?m+'min '+r+'s':m+' min';}return s+'s';}
+function ha(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
+
+function applyColor(c){
+  const d=document.documentElement;
+  d.style.setProperty('--wc',c);
+  d.style.setProperty('--wc-alpha',ha(c,.13));
+  d.style.setProperty('--wc-border',ha(c,.35));
+  d.style.setProperty('--wc-btn',ha(c,.06));
+}
+
+function render(){
+  const w=WEEKS[aW]; applyColor(w.color);
+  document.getElementById('weekTabs').innerHTML=WEEKS.map((wk,i)=>`<button class="week-btn ${i===aW?'active':''}" onclick="setW(${i})">S${wk.num}<small>${wk.title.split(' ')[0]}</small></button>`).join('');
+  document.getElementById('weekLabel').textContent='Semaine '+w.num;
+  document.getElementById('weekTitle').textContent=w.title;
+  document.getElementById('weekSubtitle').textContent=w.subtitle;
+  const s=w.sessions[aS]||w.sessions[0];
+  document.getElementById('sessionTabs').innerHTML=w.sessions.map((ss,i)=>`<button class="session-btn ${i===aS?'active':''}" onclick="setSess(${i})">${ss.icon} ${ss.day}</button>`).join('');
+  document.getElementById('sessionType').textContent=s.icon+' '+s.type;
+  document.getElementById('sessionMeta').textContent=s.day+' · '+s.exercises.length+' exercices';
+  document.getElementById('sessionDuration').textContent='⏱ '+s.duration;
+  document.getElementById('exerciseList').innerHTML=s.exercises.map((ex,i)=>`
+    <div class="exercise-card">
+      <div class="exercise-body">
+        <div class="ex-img"><img src="${ex.img}" alt="${ex.name}" onerror="this.parentNode.innerHTML='🏋️'"/></div>
+        <div class="ex-info">
+          <div class="ex-name">${ex.name}</div>
+          <div class="tags">
+            <span class="tag tag-sets">🔁 ${ex.sets} ${ex.sets>1?'séries':'série'}</span>
+            ${ex.reps?`<span class="tag tag-reps">💪 ${ex.reps} reps</span>`:''}
+          </div>
+          <div class="tags">
+            <span class="tag tag-work">▶ ${fmt(ex.workTime)} / série</span>
+            ${ex.restTime>0?`<span class="tag tag-rest">⏸ ${fmt(ex.restTime)} repos</span>`:''}
+          </div>
+          <div class="ex-tip">💡 ${ex.tip}</div>
+        </div>
+      </div>
+      <button class="timer-btn" onclick="openTimer(${aW},${aS},${i})">⏱ Lancer le timer</button>
+    </div>`).join('');
+}
+
+function setW(i){aW=i;aS=0;render();}
+function setSess(i){aS=i;render();}
+
+function openTimer(wi,si,ei){
+  tEx=WEEKS[wi].sessions[si].exercises[ei];
+  tPhase='idle';tSet=1;tLeft=tEx.workTime;tRunning=false;clearInterval(tInt);
+  document.getElementById('timerExName').textContent=tEx.name;
+  const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;
+  btn.textContent='▶ Démarrer';btn.style.background=ha(c,.18);btn.style.color=c;
+  btn.onclick=timerStart;
+  updateTimer();
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  document.body.style.overflow='hidden';
+}
+function closeTimer(){clearInterval(tInt);tRunning=false;document.getElementById('modalOverlay').classList.add('hidden');document.body.style.overflow='';}
+
+function updateTimer(){
+  const c=WEEKS[aW].color,pc=tPhase==='rest'?'#f87171':c;
+  const total=tPhase==='rest'?tEx.restTime:tEx.workTime;
+  const prog=total>0?((total-tLeft)/total)*100:0;
+  const fg=document.getElementById('ringFg');
+  fg.style.stroke=pc;fg.style.strokeDasharray=C;fg.style.strokeDashoffset=C-(prog/100)*C;
+  if(tPhase==='done'){document.getElementById('timerNum').textContent='🎉';document.getElementById('timerLbl').textContent='';}
+  else{document.getElementById('timerNum').textContent=tLeft;document.getElementById('timerLbl').textContent='secondes';}
+  const labels={idle:'⏱ PRÊT',work:'▶ EXERCICE',rest:'⏸ REPOS',done:'✅ TERMINÉ'};
+  const badge=document.getElementById('phaseBadge');
+  badge.textContent=labels[tPhase]+(tPhase!=='done'&&tPhase!=='idle'?` · Série ${tSet}/${tEx.sets}`:'');
+  badge.style.background=ha(pc,.15);badge.style.color=pc;
+  document.getElementById('timerInfo').innerHTML=`<div class="timer-info-chip" style="background:${ha(c,.13)};color:${c}">▶ ${fmt(tEx.workTime)}/série</div>${tEx.restTime>0?`<div class="timer-info-chip" style="background:rgba(248,113,113,.12);color:#f87171">⏸ ${fmt(tEx.restTime)} repos</div>`:''}`;
+}
+
+function timerStart(){
+  if(tPhase==='idle')tPhase='work';
+  tRunning=true;
+  const btn=document.getElementById('btnStart');
+  btn.textContent='⏸ Pause';btn.style.background='rgba(248,113,113,.18)';btn.style.color='#f87171';btn.onclick=timerPause;
+  tick();
+}
+function timerPause(){
+  tRunning=false;clearInterval(tInt);
+  const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;
+  btn.textContent='▶ Reprendre';btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;
+}
+function timerReset(){
+  clearInterval(tInt);tRunning=false;tPhase='idle';tSet=1;tLeft=tEx.workTime;
+  const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;
+  btn.textContent='▶ Démarrer';btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;
+  updateTimer();
+}
+function tick(){
+  clearInterval(tInt);
+  tInt=setInterval(()=>{
+    if(!tRunning){clearInterval(tInt);return;}
+    tLeft--;
+    if(tLeft<=0){
+      clearInterval(tInt);
+      if(tPhase==='work'){
+        if(tEx.restTime>0&&tSet<tEx.sets){tPhase='rest';tLeft=tEx.restTime;tRunning=true;updateTimer();tick();}
+        else if(tSet<tEx.sets){tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;updateTimer();}
+        else{tPhase='done';tRunning=false;updateTimer();}
+      }else if(tPhase==='rest'){tSet++;tPhase='work';tLeft=tEx.workTime;tRunning=false;const btn=document.getElementById('btnStart'),c=WEEKS[aW].color;btn.textContent='▶ Série '+tSet;btn.style.background=ha(c,.18);btn.style.color=c;btn.onclick=timerStart;updateTimer();}
+      return;
+    }
+    updateTimer();
+  },1000);
+}
+
+render();
+</script>
+</body>
+</html>
