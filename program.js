@@ -33,15 +33,19 @@ const PLAN = (() => {
   };
   const WEEKS = { 6: ['A', 'M1', 'B', 'M2', 'C', 'M3'], 5: ['A', 'M1', 'B', 'M2', 'C'] };
 
+  /* Exercices remplacés par l’utilisateur : { séance: { exercice d’origine: remplaçant } }, fourni par app.js */
+  let subs = () => ({});
+  const use = f => { subs = f; };
+  const change = (id, o) => { const n = (subs()[id] || {})[o.ex]; return n ? { ...o, ex: n, from: o.ex, side: !!EX[n].u } : o; };
   /* Séance détaillée pour une semaine donnée (1 à 12) */
   function build(id, week) {
     const f = Math.floor((week - 1) / 4), d = (week - 1) % 4;
     return SESSIONS[id].items.map(i => {
-      if (!i.rule) return { ...i, side: !!i.side, kind: 'prep' };
+      if (!i.rule) return change(id, { ...i, side: !!i.side, kind: 'prep' });
       const r = RULES[i.rule];
       const o = { ex: i.ex, side: !!i.side, kind: i.rule, sets: r.sets[f][d], rest: r.rest[f] };
       if (r.sec) o.sec = r.sec[f][d]; else o.reps = Array.isArray(r.reps[f]) ? r.reps[f][d] : r.reps[f];
-      return o;
+      return change(id, o);
     });
   }
   /* Durée estimée en minutes : 3 s par répétition, 40 s d’installation par exercice en salle, 15 s à la maison */
@@ -49,6 +53,6 @@ const PLAN = (() => {
     const setup = SESSIONS[id].at === 'salle' ? 40 : 15;
     return Math.round(build(id, week).reduce((s, i) => s + setup + i.sets * ((i.sec || i.reps * 3) * (i.side ? 2 : 1)) + (i.sets - 1) * i.rest, 0) / 60);
   }
-  return { PHASES, SESSIONS, WEEKS, build, minutes };
+  return { PHASES, SESSIONS, WEEKS, build, minutes, use };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

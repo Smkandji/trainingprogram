@@ -13,3 +13,10 @@ Les images ont d’abord été dessinées sur fond blanc avec la consigne ci-des
 Consigne type : « Exercise instruction illustration for a fitness app: exactly the same man, outfit and drawing style as the reference images. Two panels side by side on one pure white background, same camera, same scale, same floor height. Exercise: … LEFT HALF, first position: … RIGHT HALF, second position: … Correct biomechanics, exactly two arms and two legs. No text, no arrows. »
 
 Icônes salle et maison : piste générée avec Recraft (vectoriel), puis redessinée sur une grille de 24 px dans `app.js`.
+
+## Animations
+
+- **Production** : Higgsfield, modèle seedance_2_0_mini, 4 s en 480p sans son, 4:3, `<exercice>-1` comme première image et `<exercice>-2` comme dernière (la même image aux deux bouts pour le vélo et la corde). 2 crédits par clip.
+- **Planche** : 20 images choisies à mouvement égal sur une seule phase, 480 × 414 px, 5 colonnes sur 4 rangées, fond ramené à #141416, WebP qualité 80. L’app les joue en aller-retour adouci, ou en boucle (`boucle`).
+- **Consigne type** : « Flat vector illustration animation, locked-off static camera, no zoom, plain flat dark background that never changes. The man performs exactly one slow … moving smoothly from the first frame to the last frame. Constant steady speed, movement spread over the whole clip. Clean crisp line art, same outfit, same shading, no new objects, no text. »
+- **À vérifier** : le clip fait parfois un aller-retour complet, garder alors la première phase. Si la peau prend une couleur, repasser en gris.

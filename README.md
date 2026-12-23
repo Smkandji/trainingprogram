@@ -5,8 +5,9 @@ Aucune compilation ni dépendance : des fichiers statiques à servir tels quels.
 
 - `program.js` : séances, ordre des séances, règles de progression
 - `exercises.js` : exercices et consignes
-- `figure.js` : animation des illustrations (deux positions alternées)
-- `img/` : illustrations, `<exercice>-1.webp` et `<exercice>-2.webp` (voir `img/illustrations.brief.md`)
+- `hello.js` : messages d’accueil
+- `figure.js` : animation des illustrations (planche de 20 images, ou fondu entre deux positions)
+- `img/` : illustrations, `<exercice>-1.webp` et `<exercice>-2.webp`, `<exercice>-anim.webp` pour les mouvements fluides (voir `img/illustrations.brief.md`)
 - `app.js` : écrans, séance guidée, suivi (données gardées dans le navigateur)
 - `sw.js` : fonctionnement hors connexion
 

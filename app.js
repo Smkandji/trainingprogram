@@ -21,6 +21,20 @@ const fr = (s, o = { day: 'numeric', month: 'long' }) => date(s).toLocaleDateStr
 /* Séance de salle correspondant à une version maison */
 const base = id => PLAN.SESSIONS[id].sub ? Object.keys(PLAN.SESSIONS).find(k => PLAN.SESSIONS[k].alt === id) : id;
 
+/* ——— Remplacements ——— */
+const ZONES = { cuisses: 'Cuisses', ischios: 'Arrière des cuisses', fessiers: 'Fessiers', mollets: 'Mollets, chevilles', hanches: 'Hanches', dos: 'Dos', pectoraux: 'Pectoraux', epaules: 'Épaules', biceps: 'Biceps', triceps: 'Triceps', abdos: 'Abdos', souffle: 'Cœur, souffle' };
+const gym = x => /^(Salle|Machine|Poulie|Banc|Haltères$|Haltères lourds)/.test(x.eq);
+/* Remplaçants possibles : même mesure (répétitions ou temps), même famille, matériel du lieu, pas déjà dans la séance.
+   near : partage une zone sans avoir la même zone principale */
+function options(sid, from) {
+  const it = PLAN.SESSIONS[sid].items.find(i => i.ex === from); if (!it) return { same: [], near: [] };
+  const o = EX[from], k = it.sec || ['core', 'rope', 'inter', 'walk'].includes(it.rule) ? 't' : 'r', soft = x => x.p === 'mobilite', used = PLAN.build(sid, 1).map(i => i.ex);
+  const all = Object.values(EX).filter(x => x.id !== from && x.id !== 'marche' && x.k.includes(k) && (PLAN.SESSIONS[sid].at === 'salle' || !gym(x)) && (soft(x) === soft(o) || x.id === 'birddog' && o.g[0] === 'abdos' || x.g[0] === o.g[0] && [x.id, from].includes('apart')) && (!used.includes(x.id) || (S.subs[sid] || {})[from] === x.id) && !PLAN.SESSIONS[sid].items.some(i => i.ex === x.id));
+  const score = x => x.g.filter(g => o.g.includes(g)).length;
+  return { same: all.filter(x => x.g[0] === o.g[0]).sort((a, b) => score(b) - score(a)), near: all.filter(x => x.g[0] !== o.g[0] && score(x)).sort((a, b) => score(b) - score(a)).slice(0, 4) };
+}
+const hasOptions = (sid, from) => { const o = options(sid, from); return o.same.length + o.near.length > 0; };
+
 /* ——— Données ——— */
 const num = (v, max = 100000) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 10) / 10 : 0; };
 const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -28,7 +42,7 @@ const byDay = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
 /* Reconstruit un état propre : sert au chargement et à l’import */
 function clean(o) {
   o = o && typeof o === 'object' ? o : {};
-  const out = { sound: o.sound !== false, health: o.health === true, swap: o.swap && isDate(o.swap.d) ? { d: o.swap.d } : null, order: PLAN.WEEKS[6].slice(), w: 1, ok: [], logs: [], goals: {}, run: null };
+  const out = { sound: o.sound !== false, health: o.health === true, swap: o.swap && isDate(o.swap.d) ? { d: o.swap.d } : null, name: typeof o.name === 'string' ? o.name.trim().slice(0, 24) : '', msg: num(o.msg), subs: {}, order: PLAN.WEEKS[6].slice(), w: 1, ok: [], logs: [], goals: {}, run: null };
   /* « week » : ancien format à jours fixes */
   const list = [...new Set((Array.isArray(o.order) ? o.order : Array.isArray(o.week) ? o.week : []).filter(s => PLAN.SESSIONS[s] && !PLAN.SESSIONS[s].sub))];
   if (list.length) out.order = list;
@@ -44,6 +58,7 @@ function clean(o) {
     const v = (o.goals || {})[g.id] || {};
     out.goals[g.id] = { target: v.target === undefined ? g.target : num(v.target), vals: (Array.isArray(v.vals) ? v.vals : []).filter(x => x && isDate(x.d)).map(x => ({ d: x.d, v: num(x.v) })) };
   }
+  for (const sid in o.subs || {}) for (const f in o.subs[sid] || {}) { const n = o.subs[sid][f]; if (PLAN.SESSIONS[sid] && PLAN.SESSIONS[sid].items.some(i => i.ex === f) && typeof n === 'string' && Object.hasOwn(EX, n)) (out.subs[sid] = out.subs[sid] || {})[f] = n; }
   const r = o.run;
   if (r && PLAN.SESSIONS[r.s] && isDate(r.d)) out.run = { ...r, week: Math.min(12, Math.max(1, num(r.week) || 1)), i: num(r.i), k: num(r.k), log: r.log || {} };
   return out;
@@ -51,6 +66,7 @@ function clean(o) {
 let mem = null;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return mem; } };
 let S = clean(read());
+PLAN.use(() => S.subs);
 let warned = false;
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { mem = S; if (!warned) { warned = true; toast('Ce navigateur ne garde pas les données. Sors de la navigation privée.'); } }
@@ -80,7 +96,6 @@ function credit(log) {
 /* ——— Textes ——— */
 const clock = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`;
 const dose = i => `${i.sets > 1 ? i.sets + ' × ' : ''}${i.sec ? clock(i.sec) : i.reps}`;
-const doseSub = i => [i.sec ? '' : i.reps + ' répétitions', i.side ? 'de chaque côté' : '', i.sets > 1 ? 'repos ' + clock(i.rest) : ''].filter(Boolean).join(', ');
 const fmt = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const place = s => s.at === 'salle' ? 'Salle' : 'Maison';
 const ICO = {
@@ -90,6 +105,7 @@ const ICO = {
   fait: '<path d="m5.500 12.500 4.200 4.200L18.500 8"/>',
   reglages: '<path d="M4 7.500h9M19 7.500h1M4 16.500h1M11 16.500h9"/><circle cx="16" cy="7.500" r="2.700"/><circle cx="8" cy="16.500" r="2.700"/>',
   suivant: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>',
+  changer: '<path d="M4 8.500h14M14.500 5 18 8.500 14.500 12M20 15.500H6M9.500 12 6 15.500 9.500 19"/>',
   retour: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   maison: '<path d="M5 10.500V19a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-8.500"/><path d="M2.500 12 12 3.500l9.500 8.500"/><path d="M9.500 20.500V16a2.500 2.500 0 0 1 5 0v4.500z"/>'
 };
@@ -119,7 +135,7 @@ function advise(id, w) {
 }
 
 /* ——— Écrans ——— */
-let sel = null, viewWeek = 0, filter = '', query = '';
+let sel = null, viewWeek = 0, filter = '', zone = '', query = '', hello = !S.run && /^(#aujourdhui)?$/.test(location.hash);
 
 /* Semaine en cours, du lundi au dimanche */
 const monday = d => plus(d, -((date(d).getDay() + 6) % 7));
@@ -131,6 +147,19 @@ function strip() {
     const d = plus(m, i), l = logsOn(d);
     return `<button class="day ${l.length ? 'done' : ''}" data-act="day" data-d="${d}" ${d === t ? 'aria-current="date"' : ''} aria-label="${dayLabel(d, l)}"><span>${n}</span><b>${l.length ? ico(PLAN.SESSIONS[l.at(-1).s]) : date(d).getDate()}</b></button>`;
   }).join('')}</div>`;
+}
+
+/* ——— Bonjour ——— */
+const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+function helloText() {
+  const t = logsOn(today()).length ? 'fait' : !S.logs.length ? 'debut' : gap() >= 4 ? 'retour' : recent(7) >= 3 && S.msg % 2 ? 'elan' : 'tous', l = HELLO[t];
+  return l[S.msg % l.length];
+}
+function vHello() {
+  const h = new Date().getHours(), b = sel || todo()[0], id = plan(b), L = PLAN.build(id, S.w), done = logsOn(today()).length;
+  return `<div class="hello"><p class="hi">${h >= 18 || h < 4 ? 'Bonsoir' : 'Bonjour'}${S.name ? ' ' + esc(S.name) : ''}</p>
+  <button class="figbox" data-fig="${(L.find(i => i.kind !== 'prep') || L[0]).ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
+  <div class="stack"><h1>${helloText()}</h1>${!S.name && !S.logs.length ? '<label class="f">Ton prénom, si tu veux<input id="name" maxlength="24" autocomplete="given-name"></label>' : ''}<p class="s">${done ? 'Prochaine séance' : 'Au programme'} : ${PLAN.SESSIONS[id].n.toLowerCase()}, ${PLAN.minutes(id, S.w)} min.</p><button class="go" data-act="enter">C’est parti</button></div></div>`;
 }
 
 /* ——— Calendrier ——— */
@@ -176,8 +205,16 @@ function vCalendar() {
   return `<div class="wrap"><section><h1>Calendrier</h1><div class="two" style="margin-top:16px"><button data-act="calmode" data-m="mois" aria-pressed="${!year}">Mois</button><button data-act="calmode" data-m="annee" aria-pressed="${year}">Année</button></div>${head}${body}</section>${summary(k)}</div>`;
 }
 
+const doseLine = i => [dose(i) + (i.sec ? '' : i.sets > 1 ? '' : ' répétitions'), i.side ? 'par côté' : '', i.sets > 1 ? 'repos ' + clock(i.rest) : ''].filter(Boolean).join(', ');
 function itemsList(id, w) {
-  return `<div class="stack">${PLAN.build(id, w).map(i => { const x = EX[i.ex]; return `<a class="item" href="#exo-${i.ex}">${thumb(x)}<span><b>${x.n}</b><span class="s">${doseSub(i) || x.m}</span></span><span class="n">${dose(i)}</span></a>`; }).join('')}</div>`;
+  return `<div class="stack">${PLAN.build(id, w).map(i => { const x = EX[i.ex], f = i.from || i.ex; return `<div class="item"><a href="#exo-${i.ex}">${thumb(x)}<span><b>${x.n}</b><span class="dose">${doseLine(i)}</span>${i.from ? `<span class="s">à la place de : ${EX[f].n}</span>` : ''}</span></a>${i.from || hasOptions(id, f) ? `<a class="btn round" href="#changer-${id}-${f}" aria-label="Changer ${x.n}">${pic('changer')}</a>` : ''}</div>`; }).join('')}</div>`;
+}
+function vChange(sid, from) {
+  const o = options(sid, from), x = EX[from], cur = (S.subs[sid] || {})[from], s = PLAN.SESSIONS[sid];
+  const opt = y => `<button class="opt" data-act="sub" data-s="${sid}" data-f="${from}" data-x="${y.id}" aria-pressed="${(cur || from) === y.id}">${thumb(y)}<span><b>${y.n}</b><span class="s">${y.m}</span><span class="s">${y.eq}</span></span></button>`;
+  const block = (t, l, p) => l.length ? `<section><h2>${t}</h2><p class="s" style="margin:4px 0 12px">${p}</p><div class="stack">${l.map(opt).join('')}</div></section>` : '';
+  return `<div class="wrap"><section><button class="round" data-act="back" aria-label="Retour">${pic('retour')}</button><h1 style="margin-top:16px">Changer</h1><p style="margin-top:8px">${s.n}, ${place(s).toLowerCase()}. Ton choix reste en place jusqu’à ce que tu le changes.</p></section>
+  <section><h2 style="margin-bottom:12px">Exercice prévu</h2>${opt(x)}</section>${block('Même muscle', o.same, 'Zone principale : ' + ZONES[x.g[0]].toLowerCase() + '.')}${block('Zone proche', o.near, 'Ils travaillent en partie les mêmes muscles.')}</div>`;
 }
 
 function vToday() {
@@ -229,11 +266,12 @@ function vSession(id) {
 }
 
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const libItems = () => Object.values(EX).filter(x => x.id !== 'marche' && (!filter || (filter === 'maison' ? x.eq !== 'Salle' && !/Machine|Poulie|Banc|^Haltères/.test(x.eq) : x.p === filter)) && norm(x.n + x.m + x.eq).includes(norm(query)));
-const libHTML = () => libItems().map(x => `<a href="#exo-${x.id}">${thumb(x)}<b>${x.n}</b><span class="s">${x.m}</span></a>`).join('') || '<p>Aucun exercice trouvé. Essaie un muscle, par exemple « dos ».</p>';
+const libItems = () => Object.values(EX).filter(x => x.id !== 'marche' && (!filter || (filter === 'maison' ? !gym(x) : x.p === filter)) && (!zone || x.g.includes(zone)) && norm([x.n, x.m, x.eq, ...x.g.map(g => ZONES[g])].join(' ')).includes(norm(query))).sort((a, b) => zone ? (b.g[0] === zone) - (a.g[0] === zone) : 0);
+const libHTML = () => libItems().map(x => `<a href="#exo-${x.id}">${thumb(x)}<b>${x.n}</b><span class="s">${x.m}</span></a>`).join('') || '<p>Aucun exercice trouvé. Enlève un filtre ou essaie un autre mot.</p>';
 function vLibrary() {
   return `<div class="wrap"><section><h1>Exercices</h1></section><section style="padding-top:16px" class="stack"><input id="search" type="search" placeholder="Chercher un exercice ou un muscle" aria-label="Chercher un exercice ou un muscle" value="${query.replace(/[&"<]/g, c => `&#${c.charCodeAt(0)};`)}">
   <div class="chips">${[['', 'Tous'], ['maison', 'À la maison'], ['force', 'Force'], ['endurance', 'Endurance'], ['mobilite', 'Mobilité']].map(([k, n]) => `<button data-act="filter" data-f="${k}" aria-pressed="${filter === k}">${n}</button>`).join('')}</div>
+  <h2 style="margin-top:6px">Muscle ou zone</h2><div class="chips">${[['', 'Tout le corps'], ...Object.entries(ZONES)].map(([k, n]) => `<button data-act="zone" data-z="${k}" aria-pressed="${zone === k}">${n}</button>`).join('')}</div>
   <div class="lib" id="lib">${libHTML()}</div></section></div>`;
 }
 
@@ -276,6 +314,7 @@ function vSettings() {
   return `<div class="wrap"><section class="stack"><button class="round" data-act="back" aria-label="Retour">${pic('retour')}</button><h1>Réglages</h1></section>
   <section class="stack"><h2>Mon rythme</h2><div class="row"><button data-act="preset" data-n="6" aria-pressed="${S.order.length === 6}">6 séances par semaine</button><button data-act="preset" data-n="5" aria-pressed="${S.order.length === 5}">5 séances</button></div>
   <div class="stack">${S.order.map((id, i) => { const s = PLAN.SESSIONS[id]; return `<div class="weekrow"><span class="d">${ico(s)}</span><span><b>${s.n}</b><span class="s">${place(s)}</span></span><span class="row" style="flex-wrap:nowrap;gap:4px"><button class="mv" data-act="move" data-i="${i}" data-n="-1" aria-label="Monter ${s.n}" ${i ? '' : 'disabled'}>↑</button><button class="mv" data-act="move" data-i="${i}" data-n="1" aria-label="Descendre ${s.n}" ${i < S.order.length - 1 ? '' : 'disabled'}>↓</button></span></div>`; }).join('')}</div>
+  <label class="f">Prénom pour le message d’accueil<input id="setname" maxlength="24" autocomplete="given-name" value="${esc(S.name)}"></label>
   <label class="row" style="min-height:44px"><input type="checkbox" id="sound" ${S.sound ? 'checked' : ''}>Bips du minuteur</label></section>
   <section class="stack"><h2>Santé sur iPhone</h2><p>Un site ne peut pas écrire directement dans Santé. L’app Raccourcis d’Apple fait le lien. À préparer une seule fois :</p>
   <ol><li>Ouvre <b>Raccourcis</b>, crée un raccourci et nomme-le exactement <b>Reprise</b>.</li><li>Ajoute l’action <b>Enregistrer un entraînement</b> et choisis le type, par exemple musculation.</li><li>Dans <b>Durée</b>, mets la variable <b>Entrée du raccourci</b>, en minutes.</li><li>Lance le test ci-dessous, accepte l’accès à Santé, puis vérifie la durée dans Santé.</li></ol>
@@ -327,6 +366,7 @@ function vPlayer() {
   const txt = [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
   const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week) : null;
   const kg = prev ? prev.kg : ad ? ad.kg : 0;
+  const swap = it.from || hasOptions(r.s, it.ex);
   let foot;
   if (r.ph !== 'work') {
     const left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
@@ -335,7 +375,7 @@ function vPlayer() {
   else foot = `${ad ? `<p class="s">${ad.txt}</p>` : ''}<div class="steps">${showKg ? stepper('kg', x.eq.includes('Haltères') || x.eq.includes('haltères') ? 'kg par haltère' : 'kg', kg, x.w) : ''}${stepper('reps', it.side ? 'reps par côté' : 'répétitions', it.reps, 1)}</div><button class="go" data-act="setdone">Série terminée</button>`;
   return `<div class="player"><div class="stack" style="gap:10px"><div class="row between"><button data-act="quit">Quitter</button><span class="s"><b>Exercice ${r.i + 1} sur ${L.length}</b></span></div><div class="bar" aria-hidden="true">${L.map((_, i) => `<i class="${i < r.i ? 'on' : i === r.i ? 'now' : ''}"></i>`).join('')}</div></div>
   <button class="figbox" data-fig="${it.ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
-  <div class="sheet stack"><div><p class="s" style="font-weight:600;margin-bottom:4px">${rest && !r.ready ? (r.k ? 'Ensuite, ' + sub.charAt(0).toLowerCase() + sub.slice(1) : 'Exercice suivant') : sub}</p><h1>${x.n}</h1></div>${foot}<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details><div class="two"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button><button data-act="skip">Passer l’exercice</button></div></div></div>`;
+  <div class="sheet stack"><div><p class="s" style="font-weight:600;margin-bottom:4px">${rest && !r.ready ? (r.k ? 'Ensuite, ' + sub.charAt(0).toLowerCase() + sub.slice(1) : 'Exercice suivant') : sub}</p><h1>${x.n}</h1></div>${foot}<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details><div class="${swap ? 'three' : 'two'}"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button>${swap ? `<a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Changer</a>` : ''}<button data-act="skip">Passer</button></div></div></div>`;
 }
 const stepper = (id, label, v, st) => `<div class="step"><button data-act="step" data-t="${id}" data-n="${-st}" aria-label="Moins">−</button><label>${label}<input id="in-${id}" inputmode="decimal" value="${v ? fmt(v) : ''}" placeholder="0"></label><button data-act="step" data-t="${id}" data-n="${st}" aria-label="Plus">+</button></div>`;
 
@@ -368,7 +408,20 @@ const ACT = {
   start: e => start(e.s, +e.w),
   mark: e => { const old = [S.w, S.ok.slice()], l = { d: today(), s: e.s, w: +e.w, mins: PLAN.minutes(e.s, +e.w), feel: '', ex: {} }, msg = credit(l); sel = null; save(); go('aujourdhui'); toast(msg, () => { [S.w, S.ok] = old; S.logs = S.logs.filter(x => x !== l); save(); draw(); }); },
   week: e => { viewWeek = +e.w; const y = scrollY; draw(); scrollTo(0, y); },
-  filter: e => { filter = e.f; draw(); },
+  filter: e => { filter = e.f; chips(); },
+  zone: e => { zone = e.z; chips(); },
+  sub: e => {
+    const old = S.subs, m = { ...(old[e.s] || {}) }, r = S.run, was = (old[e.s] || {})[e.f] || e.f;
+    if (e.x === e.f) delete m[e.f]; else m[e.f] = e.x;
+    if (was !== e.x) {
+      S.subs = { ...old, [e.s]: m };
+      /* En séance, l’exercice en cours repart au début s’il vient de changer */
+      if (r && r.s === e.s) { const it = items()[r.i]; if ((it.from || it.ex) === e.f && r.k) { r.k = it.sec ? 0 : Math.min(r.k, units(it) - 1); } if ((it.from || it.ex) === e.f) { r.ph = 'work'; r.left = 0; r.ready = 0; } }
+      save(); toast(e.x === e.f ? 'Exercice d’origine remis.' : `${EX[e.x].n} remplace ${EX[e.f].n}.`, r ? null : () => { S.subs = old; save(); redraw(); });
+    }
+    ACT.back();
+  },
+  enter: () => { const n = $('#name'); if (n) S.name = n.value.trim().slice(0, 24); hello = false; save(); draw(); scrollTo(0, 0); },
   back: () => history.length > 1 ? history.back() : go('aujourdhui'),
   preset: e => { S.order = PLAN.WEEKS[e.n].slice(); S.ok = S.ok.filter(s => S.order.includes(s)); if (S.ok.length === S.order.length) { S.ok = []; S.w = S.w % 12 + 1; } sel = null; save(); redraw(); toast('Rythme mis à jour.'); },
   undoval: e => { const o = S.goals[e.g], v = o.vals.pop(); save(); redraw(); toast('Mesure supprimée.', () => { o.vals.push(v); save(); redraw(); }); },
@@ -419,15 +472,22 @@ document.addEventListener('input', e => { if (e.target.id === 'search') { query 
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'add-s') { $('#add-m').value = PLAN.minutes(t.value, S.w); return; }
-  if (t.id === 'health') { S.health = t.checked; save(); }
+  if (t.id === 'setname') { S.name = t.value.trim().slice(0, 24); save(); }
+  else if (t.id === 'health') { S.health = t.checked; save(); }
   else if (t.id === 'sound') { S.sound = t.checked; save(); }
   else if (t.dataset.target) { S.goals[t.dataset.target].target = num(t.value, 2000); save(); redraw(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (location.hash === '#entrainement') awake(); else if (shown !== today()) draw(); } });
+/* Retour dans l’app après une heure : nouveau bonjour */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else {
+  if (hiddenAt && Date.now() - hiddenAt > 36e5 && !S.run && !runEnd) { hello = true; S.msg++; save(); if (location.hash === '#aujourdhui') draw(); else go('aujourdhui'); return; }
+  if (location.hash === '#entrainement') awake(); else if (shown !== today()) draw(); } });
 
 /* ——— Navigation ——— */
 let shown = '';
 const go = h => { if (location.hash === '#' + h) draw(); else location.hash = h; };
+/* Les rangées de filtres gardent leur défilement */
+function chips() { const x = [...document.querySelectorAll('.chips')].map(c => c.scrollLeft); redraw(); document.querySelectorAll('.chips').forEach((c, i) => c.scrollLeft = x[i]); }
 function redraw() { const y = scrollY; draw(); scrollTo(0, y); }
 function draw() {
   shown = today();
@@ -441,9 +501,10 @@ function draw() {
   else if (a === 'exo' && EX[b]) { html = vExercise(b); tab = 'exercices'; }
   else if (h === 'objectifs') { html = vGoals(); tab = h; }
   else if (h === 'reglages') { html = vSettings(); tab = ''; }
-  else html = vToday();
+  else if (a === 'changer' && PLAN.SESSIONS[b] && h.split('-')[2] && PLAN.SESSIONS[b].items.some(i => i.ex === h.split('-')[2])) { html = vChange(b, h.split('-')[2]); tab = S.run ? '' : 'programme'; }
+  else html = hello ? vHello() : vToday();
   app.innerHTML = html;
-  document.body.classList.toggle('playing', h === 'entrainement' && !!(S.run || runEnd));
+  document.body.classList.toggle('playing', (h === 'entrainement' && !!(S.run || runEnd)) || !!app.querySelector('.hello'));
   document.querySelectorAll('nav a').forEach(n => n.getAttribute('href') === '#' + tab ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
   app.querySelectorAll('[data-fig]').forEach(n => Fig.play(n, EX[n.dataset.fig]));
 }
@@ -451,11 +512,13 @@ addEventListener('hashchange', () => {
   const h = location.hash;
   if (h === '#aujourdhui') viewWeek = 0; else if (h === '#programme') sel = null;
   if (h !== '#calendrier') { calMode = 'mois'; calAt = calDay = ''; adding = false; }
+  if (h && h !== '#aujourdhui') hello = false;
   if (h !== '#entrainement') { leaving = false; runEnd = null; }
   draw(); scrollTo(0, 0); app.focus({ preventScroll: true });
 });
 /* Une séance retrouvée au chargement attend en pause */
 if (S.run && S.run.ph !== 'work' && !S.run.left) S.run.left = Math.max(1, Math.min(S.run.total || 10, Math.ceil((S.run.end - Date.now()) / 1000)));
+if (hello) { S.msg++; save(); }
 draw();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* cadre sans service worker */ }
 }
