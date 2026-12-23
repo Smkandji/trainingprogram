@@ -24,6 +24,7 @@ const base = id => PLAN.SESSIONS[id].sub ? Object.keys(PLAN.SESSIONS).find(k => 
 /* ——— Données ——— */
 const num = (v, max = 100000) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 10) / 10 : 0; };
 const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const byDay = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
 /* Reconstruit un état propre : sert au chargement et à l’import */
 function clean(o) {
   o = o && typeof o === 'object' ? o : {};
@@ -35,7 +36,7 @@ function clean(o) {
     const ex = {};
     for (const id in l.ex || {}) if (EX[id] && Array.isArray(l.ex[id])) ex[id] = l.ex[id].map(s => ({ kg: num(s.kg), r: num(s.r), t: num(s.t), s: num(s.s) }));
     return { d: l.d, s: l.s, w: Math.min(12, Math.max(1, num(l.w) || 1)), mins: num(l.mins), feel: FEEL[l.feel] ? l.feel : '', ex };
-  });
+  }).sort(byDay);
   out.w = Math.min(12, Math.max(1, num(o.w) || (out.logs.length ? out.logs.at(-1).w : 1)));
   out.ok = [...new Set(Array.isArray(o.ok) ? o.ok : out.logs.filter(l => l.w === out.w).map(l => base(l.s)))].filter(s => out.order.includes(s));
   if (out.ok.length === out.order.length) { out.ok = []; out.w = out.w % 12 + 1; }
@@ -88,6 +89,7 @@ const ICO = {
   suite: '<path d="M9 6.500h11M9 12h11M9 17.500h11M4 6.500h.01M4 12h.01M4 17.500h.01"/>',
   fait: '<path d="m5.500 12.500 4.200 4.200L18.500 8"/>',
   reglages: '<path d="M4 7.500h9M19 7.500h1M4 16.500h1M11 16.500h9"/><circle cx="16" cy="7.500" r="2.700"/><circle cx="8" cy="16.500" r="2.700"/>',
+  suivant: '<path d="M9.500 5.500 16 12l-6.500 6.500"/>',
   retour: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   maison: '<path d="M5 10.500V19a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-8.500"/><path d="M2.500 12 12 3.500l9.500 8.500"/><path d="M9.500 20.500V16a2.500 2.500 0 0 1 5 0v4.500z"/>'
 };
@@ -119,11 +121,59 @@ function advise(id, w) {
 /* ——— Écrans ——— */
 let sel = null, viewWeek = 0, filter = '', query = '';
 
-function strip(cur) {
-  return `<div class="days" style="grid-template-columns:repeat(${S.order.length},minmax(0,1fr))">${S.order.map((id, i) => {
-    const s = PLAN.SESSIONS[id], done = S.ok.includes(id);
-    return `<button class="day ${s.p} plan ${done ? 'done' : ''}" data-act="pick" data-s="${id}" ${id === cur ? 'aria-current="step"' : ''} aria-label="Séance ${i + 1}, ${s.n}, ${place(s)}${done ? ', faite' : ''}"><b>${done ? pic('fait') : ico(s)}</b><span>${place(s)}</span></button>`;
+/* Semaine en cours, du lundi au dimanche */
+const monday = d => plus(d, -((date(d).getDay() + 6) % 7));
+const DAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const dayLabel = (d, l) => `${fr(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${l.length ? 'entraînement fait, ' + l.map(x => place(PLAN.SESSIONS[x.s]).toLowerCase()).join(' et ') : d < today() ? 'pas d’entraînement' : d === today() ? 'aujourd’hui' : 'à venir'}`;
+function strip() {
+  const t = today(), m = monday(t);
+  return `<div class="days">${DAYS.map((n, i) => {
+    const d = plus(m, i), l = logsOn(d);
+    return `<button class="day ${l.length ? 'done' : ''}" data-act="day" data-d="${d}" ${d === t ? 'aria-current="date"' : ''} aria-label="${dayLabel(d, l)}"><span>${n}</span><b>${l.length ? ico(PLAN.SESSIONS[l.at(-1).s]) : date(d).getDate()}</b></button>`;
   }).join('')}</div>`;
+}
+
+/* ——— Calendrier ——— */
+let calMode = 'mois', calAt = '', calDay = '', adding = false;
+const inPeriod = k => S.logs.filter(l => l.d.startsWith(k));
+const shift = (k, n) => k.length === 4 ? String(+k + n) : iso(new Date(+k.slice(0, 4), +k.slice(5) - 1 + n, 1, 12)).slice(0, 7);
+const monthName = (k, o = { month: 'long' }) => fr(k + '-01', o);
+const hours = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+/* Cases d’un mois, précédées des vides qui calent le 1er sur son jour */
+function monthDays(k) {
+  const n = new Date(+k.slice(0, 4), +k.slice(5), 0).getDate(), pad = (date(k + '-01').getDay() + 6) % 7;
+  return [...Array(pad).fill(''), ...Array.from({ length: n }, (_, i) => `${k}-${String(i + 1).padStart(2, '0')}`)];
+}
+function summary(k) {
+  const L = inPeriod(k), days = new Set(L.map(l => l.d)).size, mins = L.reduce((a, l) => a + l.mins, 0), gym = L.filter(l => PLAN.SESSIONS[l.s].at === 'salle').length;
+  const year = k.length === 4, now = today().slice(0, k.length), before = shift(k, -1), was = inPeriod(before).length, dif = L.length - was;
+  const than = year ? `qu’en ${before}` : 'qu’en ' + monthName(before);
+  let note = '';
+  if (was) note = (k === now ? 'Pour l’instant, ' : '') + (dif ? `${plural(Math.abs(dif), 'séance')} de ${dif > 0 ? 'plus' : 'moins'} ${than}.` : `autant de séances ${than}.`);
+  if (year && L.length) {
+    const by = {}; L.forEach(l => by[l.d.slice(0, 7)] = (by[l.d.slice(0, 7)] || 0) + 1);
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+    note = `Ton meilleur mois : ${monthName(top[0])}, avec ${plural(top[1], 'séance')}. ` + (note && note[0].toUpperCase() + note.slice(1));
+  }
+  note = note && note[0].toUpperCase() + note.slice(1);
+  const cell = (v, t) => `<div><dd>${v}</dd><dt>${t}</dt></div>`;
+  return `<section><h2 style="margin-bottom:12px">Résumé ${year ? 'de ' + k : (/^[ao]/.test(monthName(k)) ? 'd’' : 'de ') + monthName(k)}</h2>${L.length ? `<dl class="stats">${cell(days, days > 1 ? 'jours entraînés' : 'jour entraîné')}${cell(hours(mins), 'd’entraînement')}${cell(gym, gym > 1 ? 'séances en salle' : 'séance en salle')}${cell(L.length - gym, L.length - gym > 1 ? 'séances à la maison' : 'séance à la maison')}</dl>${note ? `<p style="margin-top:14px">${note}</p>` : ''}` : `<p>Aucune séance ${year ? 'cette année-là' : 'ce mois-là'}.</p>`}</section>`;
+}
+function dayCard(d) {
+  const l = S.logs.map((l, i) => ({ l, i })).filter(x => x.l.d === d), t = fr(d, { weekday: 'long', day: 'numeric', month: 'long' });
+  const list = l.map(({ l, i }) => { const s = PLAN.SESSIONS[l.s]; return `<div class="row between" style="flex-wrap:nowrap"><span style="flex:1"><b>${s.n}</b><br><span class="s">${[place(s), l.mins ? l.mins + ' min' : '', l.feel ? FEEL[l.feel].toLowerCase() : ''].filter(Boolean).join(', ')}</span></span><button data-act="dellog" data-i="${i}" aria-label="Supprimer ${s.n}">Supprimer</button></div>`; }).join('');
+  const form = adding ? `<form data-add="${d}" class="stack"><label class="f">Séance<select id="add-s">${[...S.order, ...S.order.map(x => PLAN.SESSIONS[x].alt).filter(Boolean)].map(x => `<option value="${x}">${PLAN.SESSIONS[x].n}, ${place(PLAN.SESSIONS[x]).toLowerCase()}</option>`).join('')}</select></label><label class="f">Durée en minutes<input id="add-m" inputmode="numeric" autocomplete="off" value="${PLAN.minutes(S.order[0], S.w)}"></label><button class="go">Ajouter la séance</button><button type="button" class="plain" data-act="addlog">Annuler</button></form>` : '';
+  return `<div class="card stack" style="margin-top:14px"><h2 class="cap">${t}</h2>${list || (adding ? '' : `<p class="s">${d > today() ? 'Ce jour est à venir.' : d === today() ? 'Pas encore d’entraînement aujourd’hui.' : 'Pas d’entraînement ce jour-là.'}</p>`)}${form}${!adding && d <= today() ? `<button data-act="addlog">${l.length ? 'Ajouter une autre séance' : 'Ajouter une séance faite'}</button>` : ''}</div>`;
+}
+function vCalendar() {
+  const t = today(), year = calMode === 'annee', k = (calAt || t).slice(0, year ? 4 : 7), now = t.slice(0, k.length);
+  const title = year ? k : monthName(k, { month: 'long', year: 'numeric' });
+  const head = `<div class="row between" style="flex-wrap:nowrap;margin-block:18px 12px"><button class="round" data-act="cal" data-n="-1" aria-label="${year ? 'Année précédente' : 'Mois précédent'}">${pic('retour')}</button><h2 class="cap" aria-live="polite">${title}</h2><button class="round" data-act="cal" data-n="1" aria-label="${year ? 'Année suivante' : 'Mois suivant'}" ${k >= now ? 'disabled' : ''}>${pic('suivant')}</button></div>`;
+  const done = new Set(S.logs.map(l => l.d));
+  const body = year
+    ? `<div class="year">${Array.from({ length: 12 }, (_, i) => { const m = `${k}-${String(i + 1).padStart(2, '0')}`, n = new Set(inPeriod(m).map(l => l.d)).size; return `<button data-act="month" data-m="${m}" ${m > t.slice(0, 7) ? 'disabled' : ''} aria-label="${monthName(m)}, ${plural(n, 'jour')} d’entraînement"><span class="row between"><b class="cap">${monthName(m, { month: 'short' })}</b><span>${n || ''}</span></span><span class="mini">${monthDays(m).map(d => d ? `<i class="${done.has(d) ? 'on' : ''}"></i>` : '<i class="no"></i>').join('')}</span></button>`; }).join('')}</div>`
+    : `<div class="month"><div class="heads" aria-hidden="true">${DAYS.map(d => `<span>${d}</span>`).join('')}</div>${monthDays(k).map(d => { if (!d) return '<span></span>'; const l = logsOn(d); return `<button data-act="pickday" data-d="${d}" class="${l.length ? 'done' : ''} ${d > t ? 'later' : ''}" ${d === t ? 'aria-current="date"' : ''} aria-pressed="${d === calDay}" aria-label="${dayLabel(d, l)}"><b>${date(d).getDate()}</b>${[...new Set(l.map(x => PLAN.SESSIONS[x.s].at))].map(pic).join('')}</button>`; }).join('')}</div>${calDay.startsWith(k) ? dayCard(calDay) : ''}`;
+  return `<div class="wrap"><section><h1>Calendrier</h1><div class="two" style="margin-top:16px"><button data-act="calmode" data-m="mois" aria-pressed="${!year}">Mois</button><button data-act="calmode" data-m="annee" aria-pressed="${year}">Année</button></div>${head}${body}</section>${summary(k)}</div>`;
 }
 
 function itemsList(id, w) {
@@ -139,15 +189,15 @@ function vToday() {
   else act = `<button class="go" data-act="start" data-s="${id}" data-w="${w}">${again ? 'Refaire cette séance' : 'Commencer la séance'}</button>`;
   const swap = !done && !S.run && PLAN.SESSIONS[b].alt ? `<button class="plain" data-act="swap">${id === b ? 'Pas de salle ? Faire la version maison' : 'Revenir à la séance en salle'}</button>` : '';
   const testDue = (w === 1 || light(w)) && !GOALS.slice(0, 4).every(g => S.goals[g.id].vals.some(v => v.d > plus(t, -14)));
-  const card = !S.logs.length ? `<section><div class="card stack"><h2>Avance à ton rythme</h2><p>Les séances s’enchaînent dans l’ordre, sans jour imposé. Si tu en sautes un, rien n’est raté : la suivante t’attend. Vise ${S.order.length} séances par semaine.</p><p class="s">Si tu as une douleur, un traitement ou un antécédent cardiaque, vois un médecin avant de reprendre.</p></div></section>`
+  const card = !S.logs.length ? `<section><div class="card stack"><h2>Avance à ton rythme</h2><p>Les séances s’enchaînent dans l’ordre, sans jour imposé. Si tu sautes un jour, rien n’est raté : la suivante t’attend. Vise ${S.order.length} séances par semaine.</p><p class="s">Si tu as une douleur, un traitement ou un antécédent cardiaque, vois un médecin avant de reprendre.</p></div></section>`
     : away > 9 && w > 1 ? `<section><div class="card stack"><h2>${away} jours sans séance</h2><p>Reviens en douceur : refais une semaine plus facile avant de continuer.</p><div class="row"><button class="go" data-act="setweek" data-w="${w - 1}">Reprendre à la semaine ${w - 1}</button></div></div></section>`
     : !done && recent(7) >= 6 ? `<section><div class="card"><h3>Six jours sur sept</h3><p class="s">Tu as bien travaillé. Un jour de repos t’aidera plus qu’une séance de plus.</p></div></section>` : '';
   return `<div class="wrap">
     <div class="row between top"><span class="brand">Reprise</span><span class="row"><span class="pill">Semaine ${w} sur 12</span><a class="btn round" href="#reglages" aria-label="Réglages">${pic('reglages')}</a></span></div>
-    ${strip(done ? base(done.s) : b)}
+    ${strip()}
     <div class="hero" style="margin-top:16px">
       <button class="figbox" data-fig="${first.ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
-      <h1>${s.n}</h1>
+      <p class="s">Séance ${S.order.indexOf(base(id)) + 1} sur ${S.order.length}</p><h1>${s.n}</h1>
       <p class="infos">${lieu(s)}<span>${pic('temps')}${PLAN.minutes(id, w)} min</span><span>${pic('suite')}${plural(L.length, 'exercice')}</span></p>
       <div class="stack" style="gap:6px">${act}${swap}</div>
     </div>
@@ -215,12 +265,10 @@ function vGoals() {
     const l = S.logs.map(l => l.ex[x.id]).filter(v => v && v.some(s => s.kg)).map(v => Math.max(...v.map(s => s.kg)));
     return l.length ? { x, a: l[0], b: l.at(-1) } : null;
   }).filter(Boolean);
-  const last = S.logs.map((l, i) => ({ l, i })).slice(-8).reverse();
   return `<div class="wrap"><section><h1>Objectifs</h1><p style="margin-top:8px">Quatre tests à refaire aux semaines 1, 4, 8 et 12. Ajuste les objectifs à ton niveau après le premier.</p></section>
   <section style="padding-top:18px"><div class="set">${GOALS.slice(0, 4).map(goalCard).join('')}</div></section>
   <section><h2 style="margin-bottom:12px">Charges à la salle</h2>${loads.length ? `<div class="stack">${loads.map(({ x, a, b }) => `<a class="row between" style="color:inherit;text-decoration:none" href="#exo-${x.id}"><b style="flex:1">${x.n}</b><span>${a === b ? '' : `<span class="s">${fmt(a)} puis </span>`}<b>${fmt(b)} kg</b></span></a>`).join('')}</div>` : '<p>Tes charges apparaîtront ici après ta première séance en salle.</p>'}</section>
-  <section><h2 style="margin-bottom:12px">Mesures du corps</h2><div class="set">${GOALS.slice(4).map(goalCard).join('')}</div></section>
-  <section><h2 style="margin-bottom:12px">Dernières séances</h2>${last.length ? `<div class="stack">${last.map(({ l, i }) => `<div class="row between"><span style="flex:1"><b>${PLAN.SESSIONS[l.s].n}</b><br><span class="s">${fr(l.d)}, ${place(PLAN.SESSIONS[l.s]).toLowerCase()}${l.mins ? ', ' + l.mins + ' min' : ''}${l.feel ? ', ' + FEEL[l.feel].toLowerCase() : ''}</span></span><button data-act="dellog" data-i="${i}" aria-label="Supprimer la séance du ${fr(l.d)}">Supprimer</button></div>`).join('')}</div>` : '<p>Aucune séance enregistrée pour l’instant.</p>'}</section></div>`;
+  <section><h2 style="margin-bottom:12px">Mesures du corps</h2><div class="set">${GOALS.slice(4).map(goalCard).join('')}</div></section></div>`;
 }
 
 const healthURL = m => `shortcuts://run-shortcut?name=Reprise&input=text&text=${m}`;
@@ -308,11 +356,17 @@ function endPhase() {
 let armed = 0;
 const ACT = {
   pick: e => { sel = e.s; draw(); scrollTo(0, 0); },
+  day: e => { calMode = 'mois'; calAt = calDay = e.d; adding = false; go('calendrier'); },
+  pickday: e => { calDay = calDay === e.d ? '' : e.d; adding = false; redraw(); },
+  calmode: e => { calMode = e.m; if (e.m === 'mois' && (calAt || '').length === 4) calAt = calAt === today().slice(0, 4) ? today() : calAt + '-12'; redraw(); },
+  cal: e => { calAt = shift((calAt || today()).slice(0, calMode === 'annee' ? 4 : 7), +e.n); calDay = ''; adding = false; redraw(); },
+  month: e => { calMode = 'mois'; calAt = e.m; calDay = ''; draw(); scrollTo(0, 0); },
+  addlog: () => { adding = !adding; redraw(); },
   setweek: e => { const old = [S.w, S.ok]; S.w = +e.w; S.ok = []; sel = null; viewWeek = 0; save(); draw(); scrollTo(0, 0); toast(`Tu es en semaine ${S.w}.`, () => { [S.w, S.ok] = old; save(); draw(); }); },
   move: e => { const i = +e.i, j = i + Number(e.n); [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; save(); redraw(); },
   swap: () => { S.swap = S.swap && S.swap.d === today() ? null : { d: today() }; save(); draw(); },
   start: e => start(e.s, +e.w),
-  mark: e => { const old = [S.w, S.ok.slice()], l = { d: today(), s: e.s, w: +e.w, mins: 0, feel: '', ex: {} }, msg = credit(l); sel = null; save(); go('aujourdhui'); toast(msg, () => { [S.w, S.ok] = old; S.logs = S.logs.filter(x => x !== l); save(); draw(); }); },
+  mark: e => { const old = [S.w, S.ok.slice()], l = { d: today(), s: e.s, w: +e.w, mins: PLAN.minutes(e.s, +e.w), feel: '', ex: {} }, msg = credit(l); sel = null; save(); go('aujourdhui'); toast(msg, () => { [S.w, S.ok] = old; S.logs = S.logs.filter(x => x !== l); save(); draw(); }); },
   week: e => { viewWeek = +e.w; const y = scrollY; draw(); scrollTo(0, y); },
   filter: e => { filter = e.f; draw(); },
   back: () => history.length > 1 ? history.back() : go('aujourdhui'),
@@ -339,6 +393,15 @@ const ACT = {
   feel: e => { runEnd.feel = e.f; save(); draw(); },
   close: () => { runEnd = null; sel = null; go('aujourdhui'); }
 };
+/* Séance oubliée : elle fait avancer le programme si elle date de moins de 7 jours, sinon elle va seulement dans l’historique */
+function addPast(d) {
+  const s = $('#add-s').value, mins = num($('#add-m').value, 600), old = [S.w, S.ok.slice()], l = { d, s, w: S.w, mins: Math.round(mins), feel: '', ex: {} };
+  if (!mins) return toast('Entre une durée en minutes.');
+  let msg = 'Séance ajoutée au calendrier.';
+  if (d > plus(today(), -7)) msg = credit(l); else S.logs.push(l);
+  S.logs.sort(byDay); adding = false; sel = null; save(); redraw();
+  toast(msg, () => { [S.w, S.ok] = old; S.logs = S.logs.filter(x => x !== l); save(); redraw(); });
+}
 function unpause() { const r = S.run; if (r.left) { r.end = Date.now() + r.left * 1000; r.left = 0; beepAt = 0; } save(); }
 
 document.addEventListener('click', e => {
@@ -346,13 +409,16 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b.dataset);
 });
 document.addEventListener('submit', e => {
-  e.preventDefault(); const g = e.target.dataset.goal; if (!g) return;
+  e.preventDefault(); const g = e.target.dataset.goal, d0 = e.target.dataset.add;
+  if (d0) return addPast(d0);
+  if (!g) return;
   const v = num($('#g-' + g).value, 2000); if (!v) return toast('Entre un nombre plus grand que zéro.');
   const vals = S.goals[g].vals, d = today(), same = vals.findIndex(x => x.d === d); if (same >= 0) vals.splice(same, 1); vals.push({ d, v }); save(); redraw(); toast('Mesure ajoutée.');
 });
 document.addEventListener('input', e => { if (e.target.id === 'search') { query = e.target.value; $('#lib').innerHTML = libHTML(); } });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'add-s') { $('#add-m').value = PLAN.minutes(t.value, S.w); return; }
   if (t.id === 'health') { S.health = t.checked; save(); }
   else if (t.id === 'sound') { S.sound = t.checked; save(); }
   else if (t.dataset.target) { S.goals[t.dataset.target].target = num(t.value, 2000); save(); redraw(); }
@@ -368,6 +434,7 @@ function draw() {
   const h = location.hash.slice(1), [a, b] = h.split('-');
   let tab = 'aujourdhui', html;
   if (h === 'entrainement' && (S.run || runEnd)) { html = vPlayer(); tab = ''; }
+  else if (h === 'calendrier') { html = vCalendar(); tab = h; }
   else if (h === 'programme') { html = vProgram(); tab = h; }
   else if (a === 'seance' && PLAN.SESSIONS[b]) { html = vSession(b); tab = 'programme'; }
   else if (h === 'exercices') { html = vLibrary(); tab = h; }
@@ -383,6 +450,7 @@ function draw() {
 addEventListener('hashchange', () => {
   const h = location.hash;
   if (h === '#aujourdhui') viewWeek = 0; else if (h === '#programme') sel = null;
+  if (h !== '#calendrier') { calMode = 'mois'; calAt = calDay = ''; adding = false; }
   if (h !== '#entrainement') { leaving = false; runEnd = null; }
   draw(); scrollTo(0, 0); app.focus({ preventScroll: true });
 });

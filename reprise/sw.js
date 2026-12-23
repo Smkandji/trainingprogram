@@ -1,6 +1,6 @@
 /* Hors connexion : réseau d’abord pour recevoir les mises à jour, cache sinon. */
 importScripts('exercises.js');
-const C = 'reprise-4', FILES = ['./', 'index.html', 'style.css', 'figure.js', 'exercises.js', 'program.js', 'app.js', 'archivo.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png',
+const C = 'reprise-5', FILES = ['./', 'index.html', 'style.css', 'figure.js', 'exercises.js', 'program.js', 'app.js', 'archivo.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-180.png',
   ...Object.values(EX).flatMap(x => x.fixe ? [`img/${x.id}-${x.fixe}.webp`] : [`img/${x.id}-1.webp`, `img/${x.id}-2.webp`])];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('reprise-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())));
