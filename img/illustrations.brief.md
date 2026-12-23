@@ -20,3 +20,8 @@ Icônes salle et maison : piste générée avec Recraft (vectoriel), puis redess
 - **Planche** : 20 images choisies à mouvement égal sur une seule phase, 480 × 414 px, 5 colonnes sur 4 rangées, fond ramené à #141416, WebP qualité 80. L’app les joue en aller-retour adouci, ou en boucle (`boucle`).
 - **Consigne type** : « Flat vector illustration animation, locked-off static camera, no zoom, plain flat dark background that never changes. The man performs exactly one slow … moving smoothly from the first frame to the last frame. Constant steady speed, movement spread over the whole clip. Clean crisp line art, same outfit, same shading, no new objects, no text. »
 - **À vérifier** : le clip fait parfois un aller-retour complet, garder alors la première phase. Si la peau prend une couleur, repasser en gris.
+
+## Repos et derniers clips
+- Les 45 exercices en mouvement ont tous leur planche ; `planche` reste fixe. `fermier`, `marche` et `climber` sont des boucles (un cycle complet du clip).
+- `repos` (pendant les pauses) : même personnage debout, une main sur la hanche, qui porte une gourde à sa bouche. Image éditée depuis `passage-1` avec seedream_5_5, puis clip seedance_2_0_mini de 4 s, images 24 à 60.
+- Élastiques : la seule couleur des dessins (#d7ff3e), donc ne pas forcer ces planches en gris.

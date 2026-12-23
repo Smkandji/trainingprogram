@@ -48,11 +48,13 @@ const PLAN = (() => {
       return change(id, o);
     });
   }
-  /* Durée estimée en minutes : 3 s par répétition, 40 s d’installation par exercice en salle, 15 s à la maison */
+  /* Temps donné pour une série, en secondes : 3 s par répétition (le swing est plus vif), plus 4 s pour se placer ; le double si chaque côté travaille */
+  const time = i => i.sec || Math.ceil((i.reps * (i.ex === 'swing' ? 2 : 3) + 4) / 5) * 5 * (i.side ? 2 : 1);
+  /* Durée estimée en minutes : temps des séries, 40 s d’installation par exercice en salle, 15 s à la maison */
   function minutes(id, week) {
     const setup = SESSIONS[id].at === 'salle' ? 40 : 15;
-    return Math.round(build(id, week).reduce((s, i) => s + setup + i.sets * ((i.sec || i.reps * 3) * (i.side ? 2 : 1)) + (i.sets - 1) * i.rest, 0) / 60);
+    return Math.round(build(id, week).reduce((s, i) => s + setup + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.sets - 1) * i.rest, 0) / 60);
   }
-  return { PHASES, SESSIONS, WEEKS, build, minutes, use };
+  return { PHASES, SESSIONS, WEEKS, build, minutes, time, use };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

@@ -339,14 +339,16 @@ function start(id, w) {
 function count(ph, sec) { Object.assign(S.run, { ph, end: Date.now() + sec * 1000, left: 0, total: sec }); beepAt = 0; }
 function next(skip) {
   const r = S.run, L = items(), it = L[r.i];
-  r.k++;
+  r.done = skip ? '' : it.ex; r.k++;
   if (skip || r.k >= units(it)) { r.i++; r.k = 0; }
   if (r.i >= L.length) return finish();
+  if (!r.k) r.kg = null;
   const same = r.k > 0, nx = L[r.i];
   if (skip) r.ph = 'work';
   else if (same) count('rest', it.sec && it.side && r.k % 2 ? 8 : Math.max(8, it.rest));
   else count('rest', it.kind === 'prep' ? 12 : Math.max(20, Math.min(60, it.rest)));
-  if (skip && nx.sec) count('rest', 10);
+  if (skip && !waits(nx, r)) count('rest', 10);
+  if (r.ph === 'rest' && !skip) { beep(520, .18); setTimeout(() => beep(390, .3), 220); }
   save(); draw();
 }
 function record(set) { const r = S.run, id = items()[r.i].ex; (r.log[id] = r.log[id] || []).push(set); }
@@ -358,38 +360,66 @@ function finish() {
 function vPlayer() {
   if (runEnd) {
     const n = Object.values(runEnd.ex).reduce((a, v) => a + v.length, 0);
-    return `<div class="player" style="grid-template-rows:minmax(150px,1fr) auto"><button class="figbox" data-fig="passage" aria-label="Pause de l’animation"></button><div class="sheet stack"><h1>Séance terminée</h1><p style="font-size:18px">${runEnd.mins} min, ${plural(n, 'série')}. ${endMsg}</p><h3>Comment c’était ?</h3><div class="three">${Object.entries(FEEL).map(([k, v]) => `<button data-act="feel" data-f="${k}" aria-pressed="${runEnd.feel === k}">${v}</button>`).join('')}</div><p class="s">Ta réponse règle les charges de la prochaine fois.</p>${S.health ? `<a class="btn" href="${healthURL(runEnd.mins)}">Envoyer vers Santé</a>` : ''}<button class="go" data-act="close">Fermer</button></div></div>`;
+    return `<div class="player" style="grid-template-rows:minmax(150px,1fr) auto"><button class="figbox" data-fig="repos" aria-label="Pause de l’animation"></button><div class="sheet stack"><h1>Séance terminée</h1><p style="font-size:18px">${runEnd.mins} min, ${plural(n, 'série')}. ${endMsg}</p><h3>Comment c’était ?</h3><div class="three">${Object.entries(FEEL).map(([k, v]) => `<button data-act="feel" data-f="${k}" aria-pressed="${runEnd.feel === k}">${v}</button>`).join('')}</div><p class="s">Ta réponse règle les charges de la prochaine fois.</p>${S.health ? `<a class="btn" href="${healthURL(runEnd.mins)}">Envoyer vers Santé</a>` : ''}<button class="go" data-act="close">Fermer</button></div></div>`;
   }
   const r = S.run, L = items(), it = L[r.i], x = EX[it.ex], n = units(it), rest = r.ph === 'rest', timed = !!it.sec;
   if (leaving) return `<div class="player" style="grid-template-rows:1fr"><div class="stack" style="align-content:center"><h1>Tu t’arrêtes là ?</h1><p>Tu peux fermer l’app et reprendre plus tard au même endroit.</p><button class="go" data-act="stay">Continuer la séance</button><button data-act="later">Reprendre plus tard</button><button data-act="endnow">Enregistrer et terminer</button><button data-act="drop">Abandonner sans enregistrer</button></div></div>`;
   const setNo = timed && it.side ? Math.floor(r.k / 2) + 1 : r.k + 1, side = timed && it.side ? (r.k % 2 ? 'côté droit' : 'côté gauche') : '';
   const txt = [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
   const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week) : null;
-  const kg = prev ? prev.kg : ad ? ad.kg : 0;
-  const swap = it.from || hasOptions(r.s, it.ex);
-  let foot;
-  if (r.ph !== 'work') {
-    const left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
-    foot = `<div class="row between" style="flex-wrap:nowrap"><div><b>${rest ? (r.ready ? 'Prépare-toi' : 'Repos') : 'Tiens le rythme'}</b><div class="big" id="count" role="timer">${left}</div></div>${rest ? '<button data-act="more">+ 15 s</button>' : `<button data-act="pause">${r.left ? 'Relancer' : 'Pause'}</button>`}</div><button class="go" data-act="${rest ? 'skiprest' : 'endtimer'}">${rest ? (timed ? 'Lancer maintenant' : 'Je suis prêt') : 'Terminer cette série'}</button>`;
-  } else if (timed) foot = `<div class="big">${clock(it.sec)}</div><button class="go" data-act="gotimer">Démarrer</button>`;
-  else foot = `${ad ? `<p class="s">${ad.txt}</p>` : ''}<div class="steps">${showKg ? stepper('kg', x.eq.includes('Haltères') || x.eq.includes('haltères') ? 'kg par haltère' : 'kg', kg, x.w) : ''}${stepper('reps', it.side ? 'reps par côté' : 'répétitions', it.reps, 1)}</div><button class="go" data-act="setdone">Série terminée</button>`;
+  const kg = r.kg ?? (prev ? prev.kg : ad ? ad.kg : 0), reps = it.reps && `${it.reps} répétitions${it.side ? ' par côté' : ''}`;
+  const swap = it.from || hasOptions(r.s, it.ex), left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
+  const kgLabel = e => /haltères/i.test(EX[e].eq) ? 'kg par haltère' : 'kg', chip = (t, c) => `<span class="state ${c}">${t}</span>`;
+  const big = `<div class="big" id="count" role="timer">${left}</div>`, title = `<h1>${x.n}</h1>`;
+  const pause = `<button data-act="pause">${r.left ? 'Relancer' : 'Pause'}</button>`, row = (a, b) => `<div class="row between" style="flex-wrap:nowrap">${a}<div class="side">${b}</div></div>`;
+  let body, fig = it.ex;
+  if (r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">${sub}</span>${title}</div>${ad ? `<p class="s">${ad.txt}</p>` : ''}${timed ? `<div class="big">${clock(it.sec)}</div>` : `<p><b>${reps}</b> en ${clock(PLAN.time(it))} environ.</p>${showKg ? `<div class="steps">${stepper('kg', kgLabel(it.ex), kg, x.w)}</div>` : ''}`}<button class="go" data-act="gotimer">Démarrer</button>`;
+  else if (rest && r.ready) body = `<div>${chip('Prépare-toi', '')}<span class="s lead">${sub}</span>${title}</div>${row(big, pause)}<button class="go" data-act="skiprest">Lancer maintenant</button>`;
+  else if (rest) {
+    fig = 'repos';
+    const d = r.done, l = d && (r.log[d] || []).at(-1), wait = waits(it, r);
+    body = `<div>${chip(r.left ? 'Repos en pause' : 'Repos', 'off')}<p class="s lead">Ne fais rien, récupère. ${wait ? 'Tu lanceras l’exercice suivant toi-même.' : 'La suite démarre toute seule.'}</p></div>${row(big, '<button data-act="more">+ 15 s</button>' + pause)}<div class="next"><span class="pose">${Fig.still(x)}</span><p><span class="s">Ensuite</span><br><b>${x.n}</b><br><span class="s">${[it.sets > 1 || side ? txt : '', timed ? clock(it.sec) : reps].filter(Boolean).join(' · ')}</span></p></div>${l && l.r ? `<details class="fix"><summary>Corriger la série faite : ${doneTxt(l)}</summary><div class="steps" style="padding-block:8px">${EX[d].w && PLAN.SESSIONS[r.s].at === 'salle' ? stepper('kg', kgLabel(d), l.kg, EX[d].w) : ''}${stepper('reps', 'répétitions faites', l.r, 1)}</div></details>` : ''}<button class="go" data-act="skiprest">${wait ? 'Je suis prêt' : 'Reprendre maintenant'}</button>`;
+  } else body = `<div>${chip(r.left ? 'En pause' : 'À toi', r.left ? 'off' : 'on')}<span class="s lead">${sub}${reps && it.side ? `, <b id="side">${half(r, left) ? 'côté droit' : 'côté gauche'}</b>` : ''}</span>${title}</div>${row(`<div>${big}<p><b>${reps || 'Continue jusqu’à la fin'}</b>${!timed && showKg && r.kg ? ` à ${fmt(r.kg)} kg` : ''}</p></div>`, (timed ? '' : '<button data-act="more">+ 15 s</button>') + pause)}<button class="go" data-act="endtimer">Série terminée</button>`;
   return `<div class="player"><div class="stack" style="gap:10px"><div class="row between"><button data-act="quit">Quitter</button><span class="s"><b>Exercice ${r.i + 1} sur ${L.length}</b></span></div><div class="bar" aria-hidden="true">${L.map((_, i) => `<i class="${i < r.i ? 'on' : i === r.i ? 'now' : ''}"></i>`).join('')}</div></div>
-  <button class="figbox" data-fig="${it.ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
-  <div class="sheet stack"><div><p class="s" style="font-weight:600;margin-bottom:4px">${rest && !r.ready ? (r.k ? 'Ensuite, ' + sub.charAt(0).toLowerCase() + sub.slice(1) : 'Exercice suivant') : sub}</p><h1>${x.n}</h1></div>${foot}<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details><div class="${swap ? 'three' : 'two'}"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button>${swap ? `<a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Changer</a>` : ''}<button data-act="skip">Passer</button></div></div></div>`;
+  <button class="figbox" data-fig="${fig}" ${r.left ? 'data-freeze' : ''} aria-label="Mettre l’animation en pause ou la relancer"></button>
+  <div class="sheet stack">${body}${rest && !r.ready ? '' : `<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details>`}<div class="${swap ? 'three' : 'two'}"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button>${swap ? `<a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Changer</a>` : ''}<button data-act="skip">Passer</button></div></div></div>`;
 }
+const doneTxt = l => `${l.r} répétitions${l.kg ? ` à ${fmt(l.kg)} kg` : ''}`;
+/* À la salle, un nouvel exercice attend que tu sois installé ; sinon tout s’enchaîne */
+const waits = (it, r) => !it.sec && !r.k && PLAN.SESSIONS[r.s].at === 'salle';
+/* Exercices « par côté » : on change à mi-temps */
+const half = (r, left) => left <= r.total / 2;
 const stepper = (id, label, v, st) => `<div class="step"><button data-act="step" data-t="${id}" data-n="${-st}" aria-label="Moins">−</button><label>${label}<input id="in-${id}" inputmode="decimal" value="${v ? fmt(v) : ''}" placeholder="0"></label><button data-act="step" data-t="${id}" data-n="${st}" aria-label="Plus">+</button></div>`;
 
 setInterval(() => {
   const r = S.run; if (!r || leaving || r.ph === 'work' || r.left || location.hash !== '#entrainement') return;
   const left = Math.ceil((r.end - Date.now()) / 1000);
-  if (left > 0) { const c = $('#count'); if (c && c.textContent !== String(left)) c.textContent = left; if (left <= 3 && beepAt !== left) { beepAt = left; beep(620); } return; }
-  beep(1040, .35); try { navigator.vibrate?.(300); } catch { /* sans vibreur */ }
+  if (left > 0) { const c = $('#count'); if (c && c.textContent !== String(left)) c.textContent = left; if (left <= 3 && beepAt !== left) { beepAt = left; beep(620); }
+    const sd = $('#side'); if (sd && half(r, left) && sd.textContent !== 'côté droit') { sd.textContent = 'côté droit'; beep(780, .3); toast('Change de côté.'); }
+    return; }
+  try { navigator.vibrate?.(300); } catch { /* sans vibreur */ }
   endPhase();
 }, 200);
 function endPhase() {
   const r = S.run, it = items()[r.i];
-  if (r.ph === 'rest') { r.ready = 0; if (it.sec) count('timer', it.sec); else r.ph = 'work'; save(); draw(); }
-  else { record({ kg: 0, r: 0, t: 0, s: Math.max(1, Math.round(r.total - Math.max(0, r.left || (r.end - Date.now()) / 1000))) }); r.left = 0; next(); }
+  if (r.ph === 'rest') {
+    const go = r.ready || !waits(it, r); r.ready = 0; r.left = 0;
+    if (go) { if (r.kg == null && !it.sec) r.kg = (r.log[it.ex] || []).at(-1)?.kg || 0; count('timer', PLAN.time(it)); beep(1040, .4); } else { r.ph = 'work'; beep(1040, .35); }
+    save(); draw();
+  } else {
+    if (it.sec) record({ kg: 0, r: 0, t: 0, s: Math.max(1, Math.round(r.total - Math.max(0, r.left || (r.end - Date.now()) / 1000))) });
+    else record({ kg: r.kg || 0, r: it.reps, t: it.reps, s: 0 });
+    r.left = 0; next();
+  }
+}
+/* Corrige la série qu’on vient de faire, pendant le repos */
+function fixSet() {
+  const r = S.run; if (!r) return;
+  if (r.ph === 'work') { if ($('#in-kg')) r.kg = num($('#in-kg').value, 1000); return save(); }
+  const l = (r.log[r.done] || []).at(-1); if (!l || !$('#in-reps')) return;
+  l.r = num($('#in-reps').value, 1000);
+  if ($('#in-kg')) { l.kg = num($('#in-kg').value, 1000); if (r.k) r.kg = l.kg; }
+  $('.fix summary').textContent = `Corriger la série faite : ${doneTxt(l)}`; save();
 }
 
 /* ——— Actions ——— */
@@ -416,7 +446,7 @@ const ACT = {
     if (was !== e.x) {
       S.subs = { ...old, [e.s]: m };
       /* En séance, l’exercice en cours repart au début s’il vient de changer */
-      if (r && r.s === e.s) { const it = items()[r.i]; if ((it.from || it.ex) === e.f && r.k) { r.k = it.sec ? 0 : Math.min(r.k, units(it) - 1); } if ((it.from || it.ex) === e.f) { r.ph = 'work'; r.left = 0; r.ready = 0; } }
+      if (r && r.s === e.s) { const it = items()[r.i]; if ((it.from || it.ex) === e.f && r.k) { r.k = it.sec ? 0 : Math.min(r.k, units(it) - 1); } if ((it.from || it.ex) === e.f) { r.ph = 'work'; r.left = 0; r.ready = 0; r.kg = null; } }
       save(); toast(e.x === e.f ? 'Exercice d’origine remis.' : `${EX[e.x].n} remplace ${EX[e.f].n}.`, r ? null : () => { S.subs = old; save(); redraw(); });
     }
     ACT.back();
@@ -434,15 +464,14 @@ const ACT = {
   later: () => { leaving = false; lock?.release?.(); go('aujourdhui'); },
   drop: () => { leaving = false; S.run = null; save(); lock?.release?.(); go('aujourdhui'); },
   endnow: () => { leaving = false; if (Object.keys(S.run.log).length) finish(); else { toast('Aucune série faite, rien à enregistrer.'); ACT.drop(); } },
-  gotimer: () => { S.run.ready = 1; count('rest', 3); awake(); beep(620); save(); draw(); },
+  gotimer: () => { fixSet(); if ($('#in-kg')) S.run.kg = num($('#in-kg').value, 1000); S.run.ready = 1; count('rest', 3); awake(); beep(620); save(); draw(); },
   skiprest: () => endPhase(),
   endtimer: () => endPhase(),
-  more: () => { S.run.end += 15000; S.run.total += 15; save(); },
+  more: () => { const r = S.run; if (r.left) r.left += 15; else r.end += 15000; r.total += 15; beepAt = 0; save(); draw(); },
   pause: () => { const r = S.run; if (r.left) unpause(); else r.left = Math.max(1, Math.ceil((r.end - Date.now()) / 1000)); save(); draw(); },
-  step: e => { const i = $('#in-' + e.t); i.value = fmt(Math.max(0, num(i.value) + Number(e.n))); },
-  setdone: () => { const it = items()[S.run.i]; record({ kg: $('#in-kg') ? num($('#in-kg').value, 1000) : 0, r: num($('#in-reps').value, 1000), t: it.reps, s: 0 }); beep(780, .06); next(); },
+  step: e => { const i = $('#in-' + e.t); i.value = fmt(Math.max(0, num(i.value) + Number(e.n))); if (i.closest('.player')) fixSet(); },
   skip: () => next(true),
-  prev: () => { const r = S.run, L = items(); if (r.k) r.k--; else if (r.i) { r.i--; r.k = units(L[r.i]) - 1; } else return; const id = L[r.i].ex; if (r.log[id] && r.log[id].length > r.k) { r.log[id].length = r.k; if (!r.k) delete r.log[id]; } r.ph = 'work'; r.left = 0; r.ready = 0; save(); draw(); },
+  prev: () => { const r = S.run, L = items(); if (r.k) r.k--; else if (r.i) { r.i--; r.k = units(L[r.i]) - 1; } else return; const id = L[r.i].ex; if (r.log[id] && r.log[id].length > r.k) { r.log[id].length = r.k; if (!r.k) delete r.log[id]; } r.ph = 'work'; r.left = 0; r.ready = 0; r.kg = null; r.done = ''; save(); draw(); },
   feel: e => { runEnd.feel = e.f; save(); draw(); },
   close: () => { runEnd = null; sel = null; go('aujourdhui'); }
 };
@@ -468,7 +497,7 @@ document.addEventListener('submit', e => {
   const v = num($('#g-' + g).value, 2000); if (!v) return toast('Entre un nombre plus grand que zéro.');
   const vals = S.goals[g].vals, d = today(), same = vals.findIndex(x => x.d === d); if (same >= 0) vals.splice(same, 1); vals.push({ d, v }); save(); redraw(); toast('Mesure ajoutée.');
 });
-document.addEventListener('input', e => { if (e.target.id === 'search') { query = e.target.value; $('#lib').innerHTML = libHTML(); } });
+document.addEventListener('input', e => { if (e.target.closest('.player')) fixSet(); if (e.target.id === 'search') { query = e.target.value; $('#lib').innerHTML = libHTML(); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'add-s') { $('#add-m').value = PLAN.minutes(t.value, S.w); return; }
@@ -506,7 +535,7 @@ function draw() {
   app.innerHTML = html;
   document.body.classList.toggle('playing', (h === 'entrainement' && !!(S.run || runEnd)) || !!app.querySelector('.hello'));
   document.querySelectorAll('nav a').forEach(n => n.getAttribute('href') === '#' + tab ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
-  app.querySelectorAll('[data-fig]').forEach(n => Fig.play(n, EX[n.dataset.fig]));
+  app.querySelectorAll('[data-fig]').forEach(n => { Fig.play(n, n.dataset.fig === 'repos' ? REPOS : EX[n.dataset.fig]); if ('freeze' in n.dataset) Fig.freeze(n); });
 }
 addEventListener('hashchange', () => {
   const h = location.hash;

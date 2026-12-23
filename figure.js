@@ -3,6 +3,8 @@
    Sinon : fondu entre img/<id>-1.webp et img/<id>-2.webp.
    x.d : durée d’un aller-retour (ou d’un tour) en secondes, x.fixe : une seule position. */
 const ANIM = { cols: 5, n: 20, w: 480, h: 414 };
+/* Le bonhomme qui récupère, montré pendant les repos */
+const REPOS = { id: 'repos', n: 'Repos : il souffle et boit un peu', anim: 1, d: 7 };
 const Fig = (() => {
   const src = (x, i) => `img/${x.id}-${i}.webp`;
   const img = (x, i, label) => `<img src="${src(x, i)}" width="640" height="552" alt="${label ? x.n : ''}" decoding="async">`;
@@ -52,6 +54,8 @@ const Fig = (() => {
     }
     live.set(el, s); if (!s.stop) wake();
   }
+  /* Fige l’animation, par exemple quand la séance est en pause */
+  const freeze = el => { const s = live.get(el); if (s) { s.stop = true; el.classList.add('paused'); } };
   /* Toucher met en pause ; avec les animations réduites, toucher passe d’une position à l’autre. */
   function toggle(el) {
     const s = live.get(el); if (!s) return;
@@ -59,5 +63,5 @@ const Fig = (() => {
     s.stop = !s.stop; s.last = 0; el.classList.toggle('paused', s.stop);
     if (!s.stop) wake();
   }
-  return { play, toggle, still };
+  return { play, toggle, freeze, still };
 })();

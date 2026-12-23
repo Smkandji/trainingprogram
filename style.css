@@ -108,6 +108,14 @@ body.playing nav{display:none}body.playing main{padding:0;min-height:100%;displa
 .step label{font-size:13px;color:var(--soft);display:grid;line-height:1.2;gap:2px}
 .step input{border:0;background:none;padding:0;min-height:44px;text-align:center;font-size:32px;font-weight:850;font-stretch:120%;color:#fff;border-radius:8px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.two button,.three :is(button,.btn){padding-inline:6px}
+/* À toi, repos ou prêt : l’état se lit avant tout le reste */
+.state{display:inline-block;border-radius:99px;padding:7px 18px;font-size:20px;line-height:1.2;font-weight:850;font-stretch:120%;background:#37373c;color:#fff;margin:0 12px 10px 0}
+.state.on{background:var(--go);color:var(--on)}.state.off{background:#fff;color:var(--on)}
+.lead{font-weight:600}p.lead{margin-bottom:0}
+.side{display:flex;gap:8px;flex:none}.side button{padding-inline:16px}
+.next{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;background:#28282c;border-radius:20px;padding:8px 14px 8px 8px}.next p{line-height:1.35}
+.next .pose{position:relative;display:block;width:84px}.next img{position:static;width:100%;height:auto;display:block;border-radius:14px}
+.fix summary{font-size:15px}
 /* objectifs */
 .goal{border-radius:24px;background:var(--card);padding:20px;display:grid;gap:12px;align-content:start}
 .goal .val{font-size:34px;font-weight:850;font-stretch:125%;line-height:1;letter-spacing:-.02em}
