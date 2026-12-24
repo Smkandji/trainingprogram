@@ -7,44 +7,49 @@ const QUIZ = (() => {
   const EQ = { kb: 'Kettlebell', halt: 'Haltères', corde: 'Corde à sauter', band: 'Élastiques' };
   const GENE = { genou: 'Genoux', epaule: 'Épaules', dos: 'Bas du dos', poignet: 'Poignets' };
   const DUREE = [15, 20, 30, 45, 60];
-  const STEPS = ['guide', 'niveau', 'but', 'rythme', 'materiel', 'corps', 'plan'];
-  const one = (k, v, cur, t, s = '') => `<button type="button" class="choice" data-act="q" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}"><span><b>${t}</b>${s ? `<span>${s}</span>` : ''}</span></button>`;
-  const many = (k, v, cur, t) => `<button type="button" class="choice" data-act="qm" data-k="${k}" data-v="${v}" aria-pressed="${cur.includes(v)}"><span><b>${t}</b></span></button>`;
-  const small = (k, list, cur, u = '') => `<div class="nums">${list.map(v => `<button type="button" data-act="q" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${v}${u}</button>`).join('')}</div>`;
-  const none = (k, cur, t) => `<button type="button" class="choice" data-act="qm" data-k="${k}" data-v="" aria-pressed="${cur && !cur.length}"><span><b>${t}</b></span></button>`;
-  const ask = (t, body, hint = '') => `<fieldset><legend>${t}</legend>${hint ? `<p class="s">${hint}</p>` : ''}<div class="stack">${body}</div></fieldset>`;
   const list = o => o.length < 2 ? o.join('') : o.slice(0, -1).join(', ') + ' et ' + o.at(-1);
-
-  const VIEW = {
-    guide: (q, name) => `<h1>Bienvenue</h1><p>Quelques questions, deux minutes, et tu as un programme fait pour toi.</p>
-      ${ask('Choisis ton guide', `<div class="two">${[['f', 'Elle'], ['m', 'Lui']].map(([g, n]) => `<button type="button" class="guide" data-act="q" data-k="guide" data-v="${g}" aria-pressed="${q.guide === g}"><img src="${g === 'f' ? 'img-f/marche-1.webp' : '../img/marche-1.webp'}" width="640" height="552" alt=""><b>${n}</b></button>`).join('')}</div>`, 'C’est la personne qui te montre les gestes. Le programme est le même.')}
-      <label class="f">Ton prénom, si tu veux<input id="q-name" maxlength="24" autocomplete="given-name" value="${name}"></label>`,
-    niveau: q => `<h1>Où en es-tu ?</h1>
-      <label class="f">Ton âge<input id="q-age" inputmode="numeric" maxlength="2" autocomplete="off" value="${q.age || ''}"></label>
-      ${ask('Ton activité en ce moment', Object.entries(NIVEAU).map(([k, v]) => one('niveau', k, q.niveau, ...v)).join(''))}
-      ${ask('Combien de pompes d’affilée ?', `<div class="three">${[[0, 'Moins de 5'], [5, '5 à 15'], [16, 'Plus de 15']].map(([v, t]) => `<button type="button" data-act="q" data-k="pompes" data-v="${v}" aria-pressed="${q.pompes === v}">${t}</button>`).join('')}</div>`, 'À peu près. Si tu ne sais pas, choisis la première réponse.')}`,
-    but: q => `<h1>Ton objectif</h1><p>Choisis le plus important. Le reste sera travaillé aussi.</p><div class="stack">${Object.entries(BUT).map(([k, v]) => one('but', k, q.but, ...v)).join('')}</div>`,
-    rythme: q => `<h1>Ton rythme</h1>
-      ${ask('Où vas-tu t’entraîner ?', `<div class="stack">${Object.entries(LIEU).map(([k, v]) => one('lieu', k, q.lieu, ...v)).join('')}</div>`)}
-      ${ask('Séances par semaine', small('n', [2, 3, 4, 5, 6], q.n), q.niveau === 'debutant' ? 'Pour démarrer, 2 ou 3 suffisent. Tu pourras en ajouter.' : 'Choisis ce que tu peux vraiment tenir.')}
-      ${q.lieu === 'deux' && q.n ? ask('Dont combien à la salle ?', small('salle', Array.from({ length: q.n - 1 }, (_, i) => i + 1), q.salle)) : ''}
-      ${ask('Durée d’une séance, en minutes', small('duree', DUREE, q.duree))}`,
-    materiel: q => `<h1>Ton matériel</h1><p>${q.lieu === 'salle' ? 'Pour les jours où tu ne peux pas aller à la salle. ' : ''}Coche ce que tu as à la maison.</p><div class="stack">${Object.entries(EQ).map(([k, v]) => many('eq', k, q.eq || [], v)).join('')}${none('eq', q.eq, 'Rien du tout')}</div>`,
-    corps: q => `<h1>Ton corps</h1>
-      ${ask('Une zone à ménager ?', `<div class="two">${Object.entries(GENE).map(([k, v]) => many('gene', k, q.gene || [], v)).join('')}</div>${none('gene', q.gene, 'Aucune')}`, 'On écarte les exercices qui la sollicitent le plus.')}
-      ${ask('Es-tu dans l’une de ces situations ?', `<div class="two">${one('avis', true, q.avis, 'Oui')}${one('avis', false, q.avis, 'Non')}</div>`, 'Problème de cœur, douleur à l’effort, traitement ou opération récente, grossesse ou accouchement récent.')}
-      ${q.avis ? '<div class="card"><h2>Vois un médecin d’abord</h2><p style="margin-top:6px">Attends son accord avant ta première séance. Ton programme sera doux et sans sauts, mais il ne remplace pas son avis.</p></div>' : ''}
-      <p class="s">Tes réponses restent sur ton téléphone. Personne d’autre ne les voit.</p>`
+  const LIST = o => Object.entries(o);
+  /* Une question par écran. t : titre, h : aide, k : champ, o : réponses, multi : plusieurs réponses, no : réponse « aucune », m : texte du bouton tant qu’il manque la réponse, r : libellé du récapitulatif */
+  const Q = {
+    guide: { t: 'Qui te montre les gestes ?', h: 'Le programme est le même avec les deux.', o: () => [['f', 'Elle'], ['m', 'Lui']], r: 'Guide' },
+    age: { t: 'Quel âge as-tu ?', h: 'Il sert à régler l’échauffement et les repos.', input: true, r: 'Âge' },
+    niveau: { t: 'Fais-tu du sport en ce moment ?', o: () => LIST(NIVEAU).map(([k, v]) => [k, ...v]), r: 'Activité' },
+    pompes: { t: 'Combien de pompes d’affilée ?', h: 'À peu près. Si tu ne sais pas, choisis la première réponse.', o: () => [[0, 'Moins de 5'], [5, 'De 5 à 15'], [16, 'Plus de 15']], r: 'Pompes' },
+    but: { t: 'Quel est ton objectif ?', h: 'Choisis le plus important. Le reste sera travaillé aussi.', o: () => LIST(BUT).map(([k, v]) => [k, ...v]), r: 'Objectif' },
+    lieu: { t: 'Où vas-tu t’entraîner ?', o: () => LIST(LIEU).map(([k, v]) => [k, ...v]), r: 'Lieu' },
+    n: { t: 'Combien de séances par semaine ?', h: q => q.niveau === 'debutant' ? 'Pour démarrer, 2 ou 3 suffisent. Tu pourras en ajouter.' : 'Choisis ce que tu peux vraiment tenir.', o: () => [2, 3, 4, 5, 6].map(n => [n, `${n} séances`]), r: 'Par semaine' },
+    salle: { t: 'Combien de ces séances à la salle ?', h: q => `Sur tes ${q.n} séances. Les autres se feront à la maison.`, o: q => Array.from({ length: q.n - 1 }, (_, i) => [i + 1, `${i + 1} séance${i ? 's' : ''}`]), r: 'À la salle' },
+    duree: { t: 'Combien de temps par séance ?', o: () => DUREE.map(n => [n, `${n} minutes`]), r: 'Durée' },
+    eq: { t: 'Qu’as-tu chez toi ?', h: q => q.lieu === 'salle' ? 'Pour les jours où tu ne peux pas aller à la salle.' : '', multi: true, o: () => LIST(EQ), no: 'Je n’ai rien de tout ça', r: 'Matériel' },
+    gene: { t: 'As-tu une zone fragile ?', h: 'On évitera les exercices qui la sollicitent le plus.', multi: true, o: () => LIST(GENE), no: 'Non, aucune', r: 'À ménager' },
+    avis: { t: 'Es-tu dans l’une de ces situations ?', h: 'Problème de cœur, douleur à l’effort, traitement ou opération récente, grossesse ou accouchement récent.', o: () => [[true, 'Oui, au moins une'], [false, 'Non, aucune']], r: 'Santé' }
   };
-  /* Ce qui manque avant de passer à la suite */
-  const miss = (s, q) => ({
-    guide: () => !q.guide && 'Choisis ton guide.',
-    niveau: () => !q.age ? 'Entre ton âge.' : q.age < 16 ? 'Cette app est faite pour les 16 ans et plus.' : !q.niveau ? 'Choisis ton activité en ce moment.' : q.pompes === undefined && 'Choisis ton nombre de pompes.',
-    but: () => !q.but && 'Choisis un objectif.',
-    rythme: () => !q.lieu ? 'Choisis où tu vas t’entraîner.' : !q.n ? 'Choisis ton nombre de séances.' : q.lieu === 'deux' && !(q.salle < q.n) ? 'Choisis ton nombre de séances à la salle.' : !q.duree && 'Choisis une durée.',
-    materiel: () => !q.eq && 'Coche ton matériel, ou « Rien du tout ».',
-    corps: () => !q.gene ? 'Choisis une zone, ou « Aucune ».' : q.avis === undefined && 'Réponds par oui ou non à la dernière question.'
-  }[s] || (() => ''))() || '';
+  const flow = q => [...Object.keys(Q).filter(s => s !== 'salle' || q.lieu === 'deux'), 'plan'];
+  const box = (s, v, on, t, sub, act) => `<button type="button" class="choice" role="${act === 'qm' ? 'checkbox' : 'radio'}" data-act="${act}" data-k="${s}" data-v="${v}" aria-checked="${on}"><i class="tick${act === 'qm' ? ' sq' : ''}"></i><span><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</span></button>`;
+  /* first : petite introduction, seulement sur la toute première question */
+  function view(s, q, name, first) {
+    const x = Q[s], cur = q[s], h = typeof x.h === 'function' ? x.h(q) : x.h;
+    const head = `${first ? '<p><b>Bienvenue !</b> Quelques questions, une par écran, et tu as un programme fait pour toi.</p>' : ''}<h1 id="q-t">${x.t}</h1>${h ? `<p>${h}</p>` : ''}`;
+    if (x.input) return `${head}<label class="f big-f"><span>Ton âge <em>obligatoire</em></span><input id="q-age" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Ex. : 35" value="${q.age || ''}"></label><label class="f big-f"><span>Ton prénom <em>si tu veux</em></span><input id="q-name" maxlength="24" autocomplete="given-name" placeholder="Pour te dire bonjour" value="${name}"></label>`;
+    const how = `<p class="how">${x.multi ? 'Tu peux cocher plusieurs réponses' : 'Choisis une seule réponse'}</p>`;
+    const opts = x.o(q);
+    if (s === 'guide') return `${head}${how}<div class="two" role="radiogroup" aria-labelledby="q-t">${opts.map(([g, n]) => `<button type="button" class="guide" role="radio" data-act="q" data-k="guide" data-v="${g}" aria-checked="${cur === g}"><img src="${g === 'f' ? 'img-f/marche-1.webp' : '../img/marche-1.webp'}" width="640" height="552" alt=""><span><i class="tick"></i><b>${n}</b></span></button>`).join('')}</div>`;
+    return `${head}${how}<div class="stack" role="${x.multi ? 'group' : 'radiogroup'}" aria-labelledby="q-t">${opts.map(([v, t, sub]) => box(s, v, x.multi ? (cur || []).includes(v) : cur === v, t, sub, x.multi ? 'qm' : 'q')).join('')}${x.multi ? `<p class="or">ou</p>${box(s, '', !!cur && !cur.length, x.no, '', 'qm')}` : ''}</div>
+      ${s === 'avis' && cur ? '<div class="card"><h2>Vois un médecin d’abord</h2><p style="margin-top:6px">Attends son accord avant ta première séance. Ton programme sera doux et sans sauts, mais il ne remplace pas son avis.</p></div>' : ''}${s === 'avis' ? '<p class="s">Tes réponses restent sur ton téléphone. Personne d’autre ne les voit.</p>' : ''}`;
+  }
+  /* Ce qui manque avant de passer à la suite : c’est aussi le texte du bouton */
+  function miss(s, q) {
+    const x = Q[s], v = q[s]; if (!x) return '';
+    if (x.input) return !v ? 'Écris ton âge' : v < 16 ? 'Réservé aux 16 ans et plus' : '';
+    if (x.multi) return v ? '' : 'Coche ta réponse';
+    return v === undefined || s === 'salle' && !(v < q.n) ? 'Choisis une réponse' : '';
+  }
+  const gap = q => flow(q).find(s => miss(s, q)) || 'plan';
+  /* Récapitulatif : chaque ligne ramène à sa question */
+  const recap = q => flow(q).filter(s => Q[s]).map(s => {
+    const x = Q[s], v = q[s], f = k => (x.o(q).find(o => o[0] === k) || [])[1];
+    return [s, x.r, x.input ? `${v} ans` : x.multi ? v.length ? list(v.map((k, i) => i ? f(k).toLowerCase() : f(k))) : s === 'eq' ? 'Aucun' : 'Rien' : s === 'avis' ? v ? 'Avis médical à demander' : 'Rien à signaler' : f(v)];
+  });
   /* Pourquoi ce programme : une phrase par choix qui a compté */
   function why(q) {
     const o = [{ forme: 'Force, souffle et mobilité se partagent ta semaine.', muscle: 'La force passe en premier, avec des séries plus lourdes et de vrais repos.', souffle: 'Le cardio passe en premier, avec plus de répétitions et moins de repos.', mobilite: 'La mobilité passe en premier, avec un peu de force pour la soutenir.' }[q.but]];
@@ -64,6 +69,6 @@ const QUIZ = (() => {
     if (Array.isArray(o.eq)) q.eq = o.eq.filter(e => e in EQ); if (Array.isArray(o.gene)) q.gene = o.gene.filter(g => g in GENE);
     return q;
   }
-  const full = q => STEPS.every(s => !miss(s, q));
-  return { STEPS, VIEW, NIVEAU, BUT, LIEU, EQ, GENE, DUREE, miss, why, sane, full, list };
+  const full = q => gap(q) === 'plan';
+  return { flow, view, gap, recap, NIVEAU, BUT, LIEU, EQ, GENE, DUREE, miss, why, sane, full, list };
 })();
