@@ -1,3 +1,4 @@
+/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 {
 const KEY = 'reprise-amis-v1', $ = s => document.querySelector(s), app = $('#app');
 const lvl = () => ['debutant', 'intermediaire', 'regulier'].indexOf((S.p || PLAN.DEF).niveau);
@@ -175,7 +176,7 @@ function helloText() {
 }
 function vHello() {
   const h = new Date().getHours(), b = sel || todo()[0], id = plan(b), L = PLAN.build(id, S.w), done = logsOn(today()).length;
-  return `<div class="hello"><p class="hi">${h >= 18 || h < 4 ? 'Bonsoir' : 'Bonjour'}${S.name ? ' ' + esc(S.name) : ''}</p>
+  return `<div class="hello"><div class="row between"><p class="hi">${h >= 18 || h < 4 ? 'Bonsoir' : 'Bonjour'}${S.name ? ' ' + esc(S.name) : ''}</p><small>Assup, par smkandji</small></div>
   <button class="figbox" data-fig="${(L.find(i => i.kind !== 'prep') || L[0]).ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
   <div class="stack"><h1>${helloText()}</h1><p class="s">${done ? 'Prochaine séance' : 'Au programme'} : ${PLAN.SESSIONS[id].n.toLowerCase()}, ${PLAN.minutes(id, S.w)} min.</p><button class="go" data-act="enter">C’est parti</button></div></div>`;
 }
@@ -248,7 +249,7 @@ function vToday() {
     : away > 9 && w > 1 ? `<section><div class="card stack"><h2>${away} jours sans séance</h2><p>Reviens en douceur : refais une semaine plus facile avant de continuer.</p><div class="row"><button class="go" data-act="setweek" data-w="${w - 1}">Reprendre à la semaine ${w - 1}</button></div></div></section>`
     : !done && recent(7) >= 6 ? `<section><div class="card"><h3>Six jours sur sept</h3><p class="s">Tu as bien travaillé. Un jour de repos t’aidera plus qu’une séance de plus.</p></div></section>` : '';
   return `<div class="wrap">
-    <div class="row between top"><span class="brand">On s’y met</span><span class="row"><span class="pill">Semaine ${w}/12</span><a class="btn round" href="#reglages" aria-label="Réglages">${pic('reglages')}</a></span></div>
+    <div class="row between top"><span class="brand">Assup</span><span class="row"><span class="pill">Semaine ${w}/12</span><a class="btn round" href="#reglages" aria-label="Réglages">${pic('reglages')}</a></span></div>
     ${strip()}
     <div class="hero" style="margin-top:16px">
       <button class="figbox" data-fig="${first.ex}" aria-label="Mettre l’animation en pause ou la relancer"></button>
@@ -340,7 +341,7 @@ function vQuiz() {
     <div class="card"><h2>Pourquoi ce programme</h2><ul>${QUIZ.why(q).map(t => `<li>${t}</li>`).join('')}</ul></div>${q.avis ? '<p><b>Attends l’accord de ton médecin avant de commencer.</b></p>' : '<p class="s">Cette app ne remplace pas un avis médical. Si un geste te fait mal, arrête.</p>'}`;
     body = S.p ? mine + body.replace('<h1>', '<h1 style="margin-top:12px">') : body.replace('</ul></div>', '</ul></div>' + mine);
   } else body = QUIZ.view(s, q, esc(d.name), !i && !S.p && !d.back);
-  return `<div class="quiz"><div class="stack" style="gap:14px"><div class="row between">${i || S.p ? `<button class="round" data-act="qback" aria-label="${last && S.p ? 'Annuler' : 'Retour'}">${pic('retour')}</button>` : '<span class="brand">On s’y met</span>'}<span class="s"><b>${last ? S.p ? 'Mon profil' : 'C’est prêt' : d.back ? 'Modifier' : `Question ${i + 1} sur ${f.length - 1}`}</b></span></div>${d.back || last && S.p ? '' : `<div class="bar" aria-hidden="true">${f.slice(0, -1).map((_, n) => `<i class="${n < i ? 'on' : n === i ? 'now' : ''}"></i>`).join('')}</div>`}</div>
+  return `<div class="quiz"><div class="stack" style="gap:14px"><div class="row between">${i || S.p ? `<button class="round" data-act="qback" aria-label="${last && S.p ? 'Annuler' : 'Retour'}">${pic('retour')}</button>` : '<span class="by"><span class="brand">Assup</span><small>par smkandji</small></span>'}<span class="s"><b>${last ? S.p ? 'Mon profil' : 'C’est prêt' : d.back ? 'Modifier' : `Question ${i + 1} sur ${f.length - 1}`}</b></span></div>${d.back || last && S.p ? '' : `<div class="bar" aria-hidden="true">${f.slice(0, -1).map((_, n) => `<i class="${n < i ? 'on' : n === i ? 'now' : ''}"></i>`).join('')}</div>`}</div>
   <div class="qbody">${body}</div><div class="foot"><button class="go${m ? ' wait' : ''}" data-act="qnext">${m || (last ? S.p ? 'Garder ce programme' : 'C’est parti' : d.back ? 'Valider' : 'Continuer')}</button></div></div>`;
 }
 /* Pendant la saisie de l’âge, seul le bouton change : le clavier reste ouvert */
@@ -355,7 +356,7 @@ function apply(p) {
 /* Garde les images du guide choisi pour s’entraîner sans connexion */
 async function offline() {
   if (!S.p || !('caches' in window) || !/^https?:$/.test(location.protocol)) return;
-  try { const c = await caches.open('amis-2'); for (const u of Fig.files()) if (!await c.match(u)) await c.add(u); } catch { /* on réessaiera à la prochaine ouverture */ }
+  try { const c = await caches.open('amis-3'); for (const u of Fig.files()) if (!await c.match(u)) await c.add(u); } catch { /* on réessaiera à la prochaine ouverture */ }
 }
 const healthURL = m => `shortcuts://run-shortcut?name=Sport&input=text&text=${m}`;
 function vSettings() {
@@ -369,7 +370,8 @@ function vSettings() {
   <section class="stack"><h2>Santé sur iPhone</h2><p>Un site ne peut pas écrire directement dans Santé. L’app Raccourcis d’Apple fait le lien. À préparer une seule fois :</p>
   <ol><li>Ouvre <b>Raccourcis</b>, crée un raccourci et nomme-le exactement <b>Sport</b>.</li><li>Ajoute l’action <b>Enregistrer un entraînement</b> et choisis le type, par exemple musculation.</li><li>Dans <b>Durée</b>, mets la variable <b>Entrée du raccourci</b>, en minutes.</li><li>Lance le test ci-dessous, accepte l’accès à Santé, puis vérifie la durée dans Santé.</li></ol>
   <a class="btn" href="${healthURL(1)}">Tester avec 1 minute</a><label class="row" style="min-height:44px"><input type="checkbox" id="health" ${S.health ? 'checked' : ''}>Proposer l’envoi à la fin de chaque séance</label></section>
-  <section class="stack"><h2>Sauvegarde</h2><p>Tes données restent dans ce navigateur. Copie-les de temps en temps, ou pour changer de téléphone.</p><button data-act="export">Copier mes données</button><label class="f">Coller une sauvegarde<textarea id="import" rows="3"></textarea></label><div class="row"><button data-act="import">Restaurer</button><button class="plain" data-act="reset">Tout effacer</button></div></section></div>`;
+  <section class="stack"><h2>Sauvegarde</h2><p>Tes données restent dans ce navigateur. Copie-les de temps en temps, ou pour changer de téléphone.</p><button data-act="export">Copier mes données</button><label class="f">Coller une sauvegarde<textarea id="import" rows="3"></textarea></label><div class="row"><button data-act="import">Restaurer</button><button class="plain" data-act="reset">Tout effacer</button></div></section>
+  <footer class="sign"><span class="brand">Assup</span><p>Conçu par smkandji et partagé avec amour.</p><small>© 2026 smkandji. Tous droits réservés.</small></footer></div>`;
 }
 
 /* ——— Séance guidée ——— */
@@ -522,7 +524,7 @@ const ACT = {
   },
   profil: () => { if (S.run) return toast('Termine d’abord ta séance en cours.'); S.draft = { s: 'plan', q: JSON.parse(JSON.stringify(S.p)), name: S.name }; save(); draw(); scrollTo(0, 0); },
   quick: e => { if (S.run) return toast('Termine d’abord ta séance en cours.'); const p = { ...S.p, [e.k]: +e.v }; if (p.salle >= p.n) p.salle = p.n - 1; apply(p); save(); redraw(); toast('Programme mis à jour.'); },
-  share: async () => { const url = location.href.replace(/(index\.html)?#.*$/, ''), data = { title: 'On s’y met', text: 'On s’y met ? Un programme de sport fait pour toi, gratuit et sans compte :', url }; try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(url); toast('Lien copié.'); } } catch (x) { if (x.name !== 'AbortError') toast(url); } },
+  share: async () => { const url = location.href.replace(/(index\.html)?#.*$/, ''), data = { title: 'Assup', text: 'Assup, un programme de sport fait pour toi par smkandji. Gratuit et sans compte :', url }; try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(url); toast('Lien copié.'); } } catch (x) { if (x.name !== 'AbortError') toast(url); } },
   undoval: e => { const o = S.goals[e.g], v = o.vals.pop(); save(); redraw(); toast('Mesure supprimée.', () => { o.vals.push(v); save(); redraw(); }); },
   dellog: e => { const ok = S.ok, [l] = S.logs.splice(+e.i, 1); if (l.w === S.w && !S.logs.some(x => x.w === S.w && base(x.s) === base(l.s))) S.ok = ok.filter(s => s !== base(l.s)); save(); redraw(); toast('Séance supprimée.', () => { S.logs.splice(+e.i, 0, l); S.ok = ok; save(); redraw(); }); },
   export: async () => { const t = JSON.stringify({ ...S, run: null, draft: undefined }); try { await navigator.clipboard.writeText(t); toast('Données copiées. Colle-les dans une note.'); } catch { const a = $('#import'); a.value = t; a.select(); toast('Copie le texte sélectionné.'); } },

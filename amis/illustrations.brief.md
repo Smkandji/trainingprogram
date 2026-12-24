@@ -1,4 +1,6 @@
-# Illustrations de la version à partager
+# Assup : illustrations
+
+© 2026 smkandji. Tous droits réservés.
 
 Deux guides pour chaque exercice : `img-f/` (elle), `../img/` (lui, images de la version d’origine) et `img-h/` (lui, exercices ajoutés ici).
 

@@ -12,3 +12,11 @@ Aucune compilation ni dépendance : des fichiers statiques à servir tels quels.
 - `sw.js` : fonctionnement hors connexion
 
 Police Archivo sous licence SIL OFL (`archivo-LICENSE.txt`).
+
+## Assup
+
+`amis/` contient Assup, la version à partager : un questionnaire de départ, un programme adapté à chaque profil et deux guides au choix. Ses données sont séparées de celles de Reprise.
+
+## Droits
+
+© 2026 smkandji. Tous droits réservés, voir `LICENSE.txt`.
