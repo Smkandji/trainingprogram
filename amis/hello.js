@@ -1,4 +1,3 @@
-/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 /* Messages d’accueil. Le choix dépend de la situation, puis tourne pour ne pas se répéter. */
 const HELLO = {
   debut: ['Le plus dur est déjà fait : tu as décidé de commencer.', 'Pas besoin d’être en forme pour commencer. On commence pour le devenir.'],

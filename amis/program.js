@@ -1,4 +1,3 @@
-/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 /* Programme sur mesure : le profil du questionnaire donne les séances, sur 12 semaines (3 blocs de 4, la 4e plus légère).
    Chaque séance existe en version salle (F1) et en version maison (F1h), pour garder l’historique si le profil change. */
 const PLAN = (() => {

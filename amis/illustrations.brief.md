@@ -1,7 +1,5 @@
 # Assup : illustrations
 
-© 2026 smkandji. Tous droits réservés.
-
 Deux guides pour chaque exercice : `img-f/` (elle), `../img/` (lui, images de la version d’origine) et `img-h/` (lui, exercices ajoutés ici).
 
 - **Personnage féminin :** chignon rond et sombre, visage sans traits, t-shirt blanc à manches courtes, legging gris long à ceinture plus foncée, baskets blanches, peau gris clair, contours noirs, fond uni #141416. Aucune couleur, sauf les élastiques.

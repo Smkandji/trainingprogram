@@ -1,4 +1,3 @@
-/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 /* Exercices : n nom, m muscles, eq matériel, p pilier, how étapes, no erreur à éviter, w pas de charge en kg,
    g zones travaillées (la première est la principale), k mesure (r répétitions, t temps), u un côté à la fois,
    d durée d’un aller-retour de l’animation en secondes, fixe position unique, art images d’un autre exercice, neuf exercice ajouté dans cette version, anim planche animée <id>-anim.webp, boucle mouvement en tour complet. Images : <id>-1.webp et -2.webp, dans le dossier du guide (figure.js) */

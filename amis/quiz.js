@@ -1,4 +1,3 @@
-/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 /* Questionnaire de départ : les réponses forment le profil lu par program.js.
    Aucune question sur le genre : on choisit seulement le guide qui montre les gestes. */
 const QUIZ = (() => {

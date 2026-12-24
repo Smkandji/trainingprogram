@@ -1,4 +1,3 @@
-/* Assup, conçu par smkandji. © 2026 smkandji. Tous droits réservés. */
 /* Illustrations animées.
    x.anim : planche <dossier du guide>/<id>-anim.webp de N×N vignettes 480×414 (voir ANIM), jouée en douceur en aller-retour, ou en boucle si x.boucle.
    Sinon : fondu entre <dossier du guide>/<id>-1.webp et <dossier du guide>/<id>-2.webp.

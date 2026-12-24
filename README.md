@@ -19,4 +19,4 @@ Police Archivo sous licence SIL OFL (`archivo-LICENSE.txt`).
 
 ## Droits
 
-© 2026 smkandji. Tous droits réservés, voir `LICENSE.txt`.
+Tous droits réservés, voir `LICENSE.txt`.
