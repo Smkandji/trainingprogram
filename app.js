@@ -42,7 +42,7 @@ const byDay = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
 /* Reconstruit un état propre : sert au chargement et à l’import */
 function clean(o) {
   o = o && typeof o === 'object' ? o : {};
-  const out = { sound: o.sound !== false, health: o.health === true, at: o.at === 'maison' ? 'maison' : 'salle', name: typeof o.name === 'string' ? o.name.trim().slice(0, 24) : '', msg: num(o.msg), subs: {}, order: PLAN.WEEKS[6].slice(), w: 1, ok: [], logs: [], goals: {}, run: null };
+  const out = { sound: o.sound !== false, health: o.health === true, at: o.at === 'maison' ? 'maison' : 'salle', name: typeof o.name === 'string' ? o.name.trim().slice(0, 24) : '', msg: num(o.msg), subs: {}, doses: {}, order: PLAN.WEEKS[6].slice(), w: 1, ok: [], logs: [], goals: {}, run: null };
   /* « week » : ancien format à jours fixes */
   const list = [...new Set((Array.isArray(o.order) ? o.order : Array.isArray(o.week) ? o.week : []).filter(s => PLAN.SESSIONS[s] && !PLAN.SESSIONS[s].sub))];
   if (list.length) out.order = list;
@@ -59,6 +59,7 @@ function clean(o) {
     out.goals[g.id] = { target: v.target === undefined ? g.target : num(v.target), vals: (Array.isArray(v.vals) ? v.vals : []).filter(x => x && isDate(x.d)).map(x => ({ d: x.d, v: num(x.v) })) };
   }
   for (const sid in o.subs || {}) for (const f in o.subs[sid] || {}) { const n = o.subs[sid][f]; if (PLAN.SESSIONS[sid] && PLAN.SESSIONS[sid].items.some(i => i.ex === f) && typeof n === 'string' && Object.hasOwn(EX, n)) (out.subs[sid] = out.subs[sid] || {})[f] = n; }
+  for (const sid in o.doses || {}) for (const f in o.doses[sid] || {}) { const c = o.doses[sid][f] || {}, n = (v, a, b) => Math.min(b, Math.max(a, Math.round(num(v)))); if (PLAN.SESSIONS[sid] && PLAN.SESSIONS[sid].items.some(i => i.ex === f) && num(c.sets) && (num(c.sec) || num(c.reps))) (out.doses[sid] = out.doses[sid] || {})[f] = { sets: n(c.sets, 1, 10), ...(num(c.sec) ? { sec: n(c.sec, 10, 3600) } : { reps: n(c.reps, 1, 50) }) }; }
   const r = o.run;
   if (r && PLAN.SESSIONS[r.s] && isDate(r.d)) out.run = { ...r, week: Math.min(12, Math.max(1, num(r.week) || 1)), i: num(r.i), k: num(r.k), log: r.log || {} };
   /* Séance commencée avant l’arrivée du finisher : on reprend au premier exercice pas encore fait */
@@ -68,7 +69,7 @@ function clean(o) {
 let mem = null;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return mem; } };
 let S = clean(read());
-PLAN.use(() => S.subs);
+PLAN.use(() => S.subs, () => S.doses);
 let warned = false;
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { mem = S; if (!warned) { warned = true; toast('Ce navigateur ne garde pas les données. Sors de la navigation privée.'); } }
@@ -99,6 +100,8 @@ function credit(log) {
 
 /* ——— Textes ——— */
 const clock = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''}` : `${s} s`;
+/* Compte à rebours : en minutes dès 100 secondes */
+const tick = s => s >= 100 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : String(s);
 const dose = i => `${i.sets > 1 ? i.sets + ' × ' : ''}${i.sec ? clock(i.sec) : i.reps}`;
 const fmt = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const place = s => s.at === 'salle' ? 'Salle' : 'Maison';
@@ -245,14 +248,34 @@ function itemsList(id, w) {
 }
 function itemRow(id, i) {
   const x = EX[i.ex], f = i.from || i.ex;
-  return `<div class="item"><a href="#exo-${i.ex}">${thumb(x)}<span><b>${x.n}</b><span class="dose">${doseLine(i)}</span>${i.from ? `<span class="s">à la place de : ${EX[f].n}</span>` : ''}</span></a>${i.from || hasOptions(id, f) ? `<a class="btn round" href="#changer-${id}-${f}" aria-label="Changer ${x.n}">${pic('changer')}</a>` : ''}</div>`;
+  return `<div class="item"><a href="#exo-${i.ex}">${thumb(x)}<span><b>${x.n}</b><span class="dose">${doseLine(i)}</span>${i.plan ? `<span class="s">prévu : ${dose({ ...i, ...i.plan })}</span>` : ''}${i.from ? `<span class="s">à la place de : ${EX[f].n}</span>` : ''}</span></a><a class="btn round" href="#changer-${id}-${f}" aria-label="Ajuster ou remplacer ${x.n}">${pic('reglages')}</a></div>`;
 }
 function vChange(sid, from) {
   const o = options(sid, from), x = EX[from], cur = (S.subs[sid] || {})[from], s = PLAN.SESSIONS[sid];
   const opt = y => `<button class="opt" data-act="sub" data-s="${sid}" data-f="${from}" data-x="${y.id}" aria-pressed="${(cur || from) === y.id}">${thumb(y)}<span><b>${y.n}</b><span class="s">${y.m}</span><span class="s">${y.eq}</span></span></button>`;
   const block = (t, l, p) => l.length ? `<section><h2>${t}</h2><p class="s" style="margin:4px 0 12px">${p}</p><div class="stack">${l.map(opt).join('')}</div></section>` : '';
-  return `<div class="wrap"><section><button class="round" data-act="back" aria-label="Retour">${pic('retour')}</button><h1 style="margin-top:16px">Changer</h1><p style="margin-top:8px">${s.n}, ${place(s).toLowerCase()}. Ton choix reste en place jusqu’à ce que tu le changes.</p></section>
-  <section><h2 style="margin-bottom:12px">Exercice prévu</h2>${opt(x)}</section>${block('Même muscle', o.same, 'Zone principale : ' + ZONES[x.g[0]].toLowerCase() + '.')}${block('Zone proche', o.near, 'Ils travaillent en partie les mêmes muscles.')}</div>`;
+  const w = doseWeek(sid), it = doseItem(sid, from), now = EX[it.ex], min = doseMin(sid, it), v = it.sec || it.reps, plan = it.plan || it;
+  const step = (k, label, val, low, high) => `<div class="step"><button data-act="dose" data-s="${sid}" data-f="${from}" data-k="${k}" data-n="-1" aria-label="Moins, ${label}" ${low ? 'disabled' : ''}>−</button><div><span class="s">${label}</span><b>${val}</b></div><button data-act="dose" data-s="${sid}" data-f="${from}" data-k="${k}" data-n="1" aria-label="Plus, ${label}" ${high ? 'disabled' : ''}>+</button></div>`;
+  const quick = CARDIO.includes(it.ex) ? `<div><p class="s" style="margin-bottom:8px">En continu, une seule série</p><div class="four">${[10, 15, 20, 30].map(m => `<button data-act="doseto" data-s="${sid}" data-f="${from}" data-v="${m * 60}" aria-pressed="${it.sets === 1 && it.sec === m * 60}" ${min > 1 ? 'disabled' : ''}>${m} min</button>`).join('')}</div></div>` : '';
+  return `<div class="wrap"><section><button class="round" data-act="back" aria-label="Retour">${pic('retour')}</button><h1 style="margin-top:16px">${now.n}</h1><p class="s" style="margin-top:8px">${s.n}, ${place(s).toLowerCase()}</p></section>
+  <section style="padding-top:20px"><div class="card stack tune">${step('sets', 'Séries', it.sets, it.sets <= min, it.sets >= 10)}${step('v', (it.sec ? 'Durée' : 'Répétitions') + (it.side ? ' par côté' : it.sets > 1 ? ' par série' : ''), it.sec ? clock(it.sec) : it.reps, v <= (it.sec ? 10 : 1), v >= (it.sec ? 3600 : 50))}${quick}
+  <p class="s">${it.plan ? `Prévu en semaine ${w} : ${dose({ ...it, ...plan })}. Ton réglage reste en place chaque semaine.` : `C’est ce qui est prévu en semaine ${w}.`} La séance dure ${PLAN.minutes(sid, w)} min.</p>
+  ${it.plan ? `<button data-act="dosereset" data-s="${sid}" data-f="${from}">Remettre ce qui était prévu</button>` : ''}<button class="go" data-act="back">C’est bon</button></div></section>
+  ${o.same.length + o.near.length ? `<section><h2 style="margin-bottom:4px">Faire un autre exercice</h2><p class="s" style="margin-bottom:12px">Ton choix reste en place jusqu’à ce que tu le changes.</p>${opt(x)}</section>` : ''}${block('Même muscle', o.same, 'Zone principale : ' + ZONES[x.g[0]].toLowerCase() + '.')}${block('Zone proche', o.near, 'Ils travaillent en partie les mêmes muscles.')}</div>`;
+}
+/* ——— Séries, répétitions et durée au choix ——— */
+const CARDIO = ['velo', 'rameur', 'corde'];
+const doseWeek = sid => S.run && S.run.s === sid ? S.run.week : viewWeek || S.w;
+const doseItem = (sid, f) => PLAN.build(sid, doseWeek(sid)).find(i => (i.from || i.ex) === f);
+/* En séance, on ne descend pas sous les séries déjà faites */
+function doseMin(sid, it) { const r = S.run; if (!r || r.s !== sid) return 1; const c = items()[r.i]; return c.ex === it.ex ? (it.sec && it.side ? Math.floor(r.k / 2) : r.k) + 1 : 1; }
+function setDose(sid, f, sets, v) {
+  const it = doseItem(sid, f), p = it.plan || it, m = { ...(S.doses[sid] || {}) }, r = S.run;
+  if (v === undefined || sets === p.sets && v === (it.sec ? p.sec : p.reps)) delete m[f]; else m[f] = { sets, ...(it.sec ? { sec: v } : { reps: v }) };
+  S.doses = { ...S.doses, [sid]: m };
+  /* La série en cours repart avec la nouvelle durée */
+  if (r && r.s === sid) { const c = items()[r.i]; if ((c.from || c.ex) === f) { r.k = Math.min(r.k, units(c) - 1); if (r.ph !== 'rest' || r.ready) { r.ph = 'work'; r.left = 0; r.ready = 0; } } }
+  save(); redraw();
 }
 
 function vToday() {
@@ -468,9 +491,9 @@ function vPlayer() {
   const txt = [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
   const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week) : null;
   const kg = r.kg ?? (prev ? prev.kg : ad ? ad.kg : 0), reps = it.reps && `${it.reps} répétitions${it.side ? ' par côté' : ''}`;
-  const swap = it.from || hasOptions(r.s, it.ex), left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
+  const left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
   const kgLabel = e => /haltères/i.test(EX[e].eq) ? 'kg par haltère' : 'kg', chip = (t, c) => `<span class="state ${c}">${t}</span>`;
-  const big = `<div class="big" id="count" role="timer">${left}</div>`, title = `<h1>${x.n}</h1>`;
+  const big = `<div class="big" id="count" role="timer">${tick(left)}</div>`, title = `<h1>${x.n}</h1>`;
   const pause = `<button data-act="pause">${r.left ? 'Relancer' : 'Pause'}</button>`, row = (a, b) => `<div class="row between" style="flex-wrap:nowrap">${a}<div class="side">${b}</div></div>`;
   let body, fig = it.ex;
   if (r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">${sub}</span>${title}</div>${ad ? `<p class="s">${ad.txt}</p>` : ''}${timed ? `<div class="big">${clock(it.sec)}</div>` : `<p><b>${reps}</b> en ${clock(PLAN.time(it))} environ.</p>${showKg ? `<div class="steps">${stepper('kg', kgLabel(it.ex), kg, x.w)}</div>` : ''}`}<button class="go" data-act="gotimer">Démarrer</button>`;
@@ -483,11 +506,11 @@ function vPlayer() {
   const was = rest && !r.ready && !r.k && r.done && L[r.i - 1]?.kind !== 'prep' && r.log[r.done]?.length ? r.done : '';
   return `<div class="player ${rest ? '' : it.fin ? 'isfin' : it.kind === 'prep' ? '' : 'iswork'}"><div class="stack" style="gap:10px"><div class="row between"><button data-act="quit">Quitter</button><span class="s"><b>${it.fin ? `Finisher, ${r.i + 1 - L.findIndex(i => i.fin)} sur ${L.filter(i => i.fin).length}` : `Exercice ${r.i + 1} sur ${L.findIndex(i => i.fin)}`}</b></span></div><div class="bar" aria-hidden="true">${L.map((x, i) => `<i class="${x.fin ? 'fin ' : ''}${i < r.i ? 'on' : i === r.i ? 'now' : ''}${x.fin && !L[i - 1].fin ? ' cut' : ''}"></i>`).join('')}</div></div>
   ${was ? recapCard(was) : `<button class="figbox" data-fig="${fig}" ${r.left ? 'data-freeze' : ''} aria-label="Mettre l’animation en pause ou la relancer"></button>`}
-  <div class="sheet stack">${body}${rest && !r.ready ? '' : `<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details>`}<div class="${swap ? 'three' : 'two'}"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button>${swap ? `<a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Changer</a>` : ''}<button data-act="skip">Passer</button></div></div></div>`;
+  <div class="sheet stack">${body}${rest && !r.ready ? '' : `<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details>`}<div class="three"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button><a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Ajuster</a><button data-act="skip">Passer</button></div></div></div>`;
 }
 const doneTxt = l => `${l.r} répétitions${l.kg ? ` à ${fmt(l.kg)} kg` : ''}`;
 /* À la salle, un nouvel exercice attend que tu sois installé ; sinon tout s’enchaîne */
-const waits = (it, r) => !it.sec && !r.k && PLAN.SESSIONS[r.s].at === 'salle';
+const waits = (it, r) => !(it.sec && it.fin) && !r.k && PLAN.SESSIONS[r.s].at === 'salle';
 /* Exercices « par côté » : on change à mi-temps */
 const half = (r, left) => left <= r.total / 2;
 const stepper = (id, label, v, st) => `<div class="step"><button data-act="step" data-t="${id}" data-n="${-st}" aria-label="Moins">−</button><label>${label}<input id="in-${id}" inputmode="decimal" value="${v ? fmt(v) : ''}" placeholder="0"></label><button data-act="step" data-t="${id}" data-n="${st}" aria-label="Plus">+</button></div>`;
@@ -495,7 +518,7 @@ const stepper = (id, label, v, st) => `<div class="step"><button data-act="step"
 setInterval(() => {
   const r = S.run; if (!r || leaving || r.ph === 'work' || r.left || location.hash !== '#entrainement') return;
   const left = Math.ceil((r.end - Date.now()) / 1000);
-  if (left > 0) { const c = $('#count'); if (c && c.textContent !== String(left)) c.textContent = left; if (left <= 3 && beepAt !== left) { beepAt = left; beep(620); }
+  if (left > 0) { const c = $('#count'); if (c && c.textContent !== tick(left)) c.textContent = tick(left); if (left <= 3 && beepAt !== left) { beepAt = left; beep(620); }
     const sd = $('#side'); if (sd && half(r, left) && sd.textContent !== 'côté droit') { sd.textContent = 'côté droit'; beep(780, .3); toast('Change de côté.'); }
     return; }
   try { navigator.vibrate?.(300); } catch { /* sans vibreur */ }
@@ -544,6 +567,14 @@ const ACT = {
   week: e => { viewWeek = +e.w; const y = scrollY; draw(); scrollTo(0, y); },
   filter: e => { filter = e.f; chips(); },
   zone: e => { zone = e.z; chips(); },
+  dose: e => {
+    const it = doseItem(e.s, e.f), up = e.n > 0, v = it.sec || it.reps;
+    if (e.k === 'sets') return setDose(e.s, e.f, Math.min(10, Math.max(doseMin(e.s, it), it.sets + Number(e.n))), v);
+    const st = !it.sec ? 1 : (up ? v < 60 : v <= 60) ? 5 : (up ? v < 180 : v <= 180) ? 15 : 60;
+    setDose(e.s, e.f, it.sets, Math.min(it.sec ? 3600 : 50, Math.max(it.sec ? 10 : 1, up ? (Math.floor(v / st) + 1) * st : (Math.ceil(v / st) - 1) * st)));
+  },
+  doseto: e => setDose(e.s, e.f, 1, +e.v),
+  dosereset: e => { const p = doseItem(e.s, e.f).plan; if (p && p.sets < doseMin(e.s, doseItem(e.s, e.f))) return toast('Tu as déjà fait plus de séries que prévu.'); setDose(e.s, e.f); toast('Programme d’origine remis.'); },
   sub: e => {
     const old = S.subs, m = { ...(old[e.s] || {}) }, r = S.run, was = (old[e.s] || {})[e.f] || e.f;
     if (e.x === e.f) delete m[e.f]; else m[e.f] = e.x;
@@ -647,7 +678,10 @@ function draw() {
   app.querySelectorAll('[data-fig]').forEach(n => { Fig.play(n, n.dataset.fig === 'repos' ? REPOS : EX[n.dataset.fig]); if ('freeze' in n.dataset) Fig.freeze(n); });
 }
 addEventListener('hashchange', () => {
-  const h = location.hash;
+  const h = location.hash, run = S.run;
+  /* Le minuteur attend pendant qu’on ajuste l’exercice */
+  if (run && h.startsWith('#changer') && run.ph !== 'work' && !run.left) { run.left = Math.max(1, Math.ceil((run.end - Date.now()) / 1000)); run.hold = 1; save(); }
+  else if (run && run.hold && h === '#entrainement') { run.hold = 0; unpause(); }
   if (h === '#aujourdhui') viewWeek = 0; else if (h === '#programme') sel = null;
   if (h !== '#calendrier') { calMode = 'mois'; calAt = calDay = ''; adding = false; }
   if (h && h !== '#aujourdhui') hello = false;

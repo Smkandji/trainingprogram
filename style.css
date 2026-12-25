@@ -173,3 +173,7 @@ main>.wrap:first-child>section:first-child{padding-top:calc(24px + env(safe-area
 /* séance guidée : le chiffre prend la couleur de l’anneau qui se remplit */
 .iswork .sheet .big{color:var(--go)}.isfin .sheet .big,.isfin .state.on+.lead b{color:var(--fin)}.isfin .state.on{background:var(--fin)}
 .bar i.on{background:var(--go)}.bar i.now{background:#fff}.bar i.fin.on{background:var(--fin)}.recap .big{color:var(--go)}.bars i:last-child{background:var(--go)}.tag.up{background:var(--go)}
+
+/* ajuster un exercice */
+.tune .step{align-items:center;padding:12px}.tune .step b{display:block;font-size:30px;line-height:1.15;font-weight:850;font-stretch:118%;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.tune .step .s{display:block;line-height:1.2}.tune .step button{background:#37373c}.tune button:disabled{opacity:.35}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.four button{padding-inline:4px;font-size:15px}

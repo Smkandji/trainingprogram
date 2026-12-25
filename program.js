@@ -51,18 +51,23 @@ const PLAN = (() => {
   const WEEKS = { 6: ['A', 'M1', 'B', 'M2', 'C', 'M3'], 5: ['A', 'M1', 'B', 'M2', 'C'] };
 
   /* Exercices remplacés par l’utilisateur : { séance: { exercice d’origine: remplaçant } }, fourni par app.js */
-  let subs = () => ({});
-  const use = f => { subs = f; };
+  let subs = () => ({}), doses = () => ({});
+  const use = (f, g) => { subs = f; doses = g; };
+  /* Séries, répétitions ou durée choisies par l’utilisateur : { séance: { exercice d’origine: { sets, sec | reps } } }. « plan » garde ce qui était prévu. */
+  const tune = (id, key, o) => {
+    const c = (doses()[id] || {})[key]; if (!c || !(o.sec ? c.sec : c.reps)) return o;
+    return { ...o, sets: c.sets, ...(o.sec ? { sec: c.sec } : { reps: c.reps }), rest: Math.max(o.rest, c.sets > 1 && o.kind !== 'prep' ? 15 : 0), plan: { sets: o.sets, sec: o.sec, reps: o.reps } };
+  };
   const change = (id, o) => { const n = (subs()[id] || {})[o.ex]; return n ? { ...o, ex: n, from: o.ex, side: !!EX[n].u } : o; };
   /* Séance détaillée pour une semaine donnée (1 à 12) */
   function build(id, week) {
     const f = Math.floor((week - 1) / 4), d = (week - 1) % 4;
     return SESSIONS[id].items.map(i => {
-      if (!i.rule) return change(id, { ...i, side: !!i.side, kind: 'prep' });
+      if (!i.rule) return tune(id, i.ex, change(id, { ...i, side: !!i.side, kind: 'prep' }));
       const r = RULES[i.rule];
       const o = { ex: i.ex, side: !!i.side, kind: i.rule, fin: i.fin, sets: r.sets[f][d], rest: r.rest[f] };
       if (r.sec) o.sec = r.sec[f][d]; else o.reps = Array.isArray(r.reps[f]) ? r.reps[f][d] : r.reps[f];
-      return change(id, o);
+      return tune(id, i.ex, change(id, o));
     });
   }
   /* Temps donné pour une série, en secondes : 3 s par répétition (le swing est plus vif), plus 4 s pour se placer ; le double si chaque côté travaille */
