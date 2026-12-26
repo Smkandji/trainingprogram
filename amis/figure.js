@@ -66,5 +66,5 @@ const Fig = (() => {
     s.stop = !s.stop; s.last = 0; el.classList.toggle('paused', s.stop);
     if (!s.stop) wake();
   }
-  return { play, toggle, freeze, still, files, get guide() { return guide; }, set guide(g) { guide = g; } };
+  return { play, toggle, freeze, still, src, files, get guide() { return guide; }, set guide(g) { guide = g; } };
 })();

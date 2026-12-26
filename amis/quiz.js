@@ -4,7 +4,7 @@ const QUIZ = (() => {
   const NIVEAU = { debutant: ['Je débute ou je reprends', 'Moins d’une séance par semaine en ce moment'], intermediaire: ['Je bouge un peu', 'Une ou deux séances par semaine'], regulier: ['Je m’entraîne souvent', 'Trois séances par semaine ou plus'] };
   const BUT = { forme: ['Retrouver la forme', 'Un équilibre entre force, souffle et mobilité'], muscle: ['Prendre du muscle', 'Plus de force, des séries plus lourdes'], souffle: ['Gagner en souffle', 'Plus de cardio, des repos plus courts'], mobilite: ['Gagner en souplesse', 'Plus de mobilité, un corps moins raide'] };
   const LIEU = { maison: ['À la maison', ''], salle: ['À la salle de sport', ''], deux: ['Les deux', ''] };
-  const EQ = { kb: 'Kettlebell', halt: 'Haltères', corde: 'Corde à sauter', band: 'Élastiques' };
+  const EQ = { velo: 'Vélo d’appartement', tapis: 'Tapis de course', rameur: 'Rameur', kb: 'Kettlebell', halt: 'Haltères', band: 'Élastiques ou cordes de résistance', corde: 'Corde à sauter' };
   const GENE = { genou: 'Genoux', epaule: 'Épaules', dos: 'Bas du dos', poignet: 'Poignets' };
   const DUREE = [15, 20, 30, 45, 60];
   const list = o => o.length < 2 ? o.join('') : o.slice(0, -1).join(', ') + ' et ' + o.at(-1);
@@ -18,9 +18,9 @@ const QUIZ = (() => {
     but: { t: 'Quel est ton objectif ?', h: 'Choisis le plus important. Le reste sera travaillé aussi.', o: () => LIST(BUT).map(([k, v]) => [k, ...v]), r: 'Objectif' },
     lieu: { t: 'Où vas-tu t’entraîner ?', o: () => LIST(LIEU).map(([k, v]) => [k, ...v]), r: 'Lieu' },
     n: { t: 'Combien de séances par semaine ?', h: q => q.niveau === 'debutant' ? 'Pour démarrer, 2 ou 3 suffisent. Tu pourras en ajouter.' : 'Choisis ce que tu peux vraiment tenir.', o: () => [2, 3, 4, 5, 6].map(n => [n, `${n} séances`]), r: 'Par semaine' },
-    salle: { t: 'Combien de ces séances à la salle ?', h: q => `Sur tes ${q.n} séances. Les autres se feront à la maison.`, o: q => Array.from({ length: q.n - 1 }, (_, i) => [i + 1, `${i + 1} séance${i ? 's' : ''}`]), r: 'À la salle' },
+    salle: { t: 'Combien de ces séances à la salle ?', h: q => `Sur tes ${q.n} séances. Les autres se feront à la maison. Tu pourras changer le jour même.`, o: q => Array.from({ length: q.n - 1 }, (_, i) => [i + 1, `${i + 1} séance${i ? 's' : ''}`]), r: 'À la salle' },
     duree: { t: 'Combien de temps par séance ?', o: () => DUREE.map(n => [n, `${n} minutes`]), r: 'Durée' },
-    eq: { t: 'Qu’as-tu chez toi ?', h: q => q.lieu === 'salle' ? 'Pour les jours où tu ne peux pas aller à la salle.' : '', multi: true, o: () => LIST(EQ), no: 'Je n’ai rien de tout ça', r: 'Matériel' },
+    eq: { t: 'Qu’as-tu chez toi ?', h: q => q.lieu === 'salle' ? 'Pour les jours où tu ne peux pas aller à la salle.' : 'Tes séances à la maison utiliseront ce matériel.', multi: true, o: () => LIST(EQ), no: 'Je n’ai rien de tout ça', r: 'Matériel' },
     gene: { t: 'As-tu une zone fragile ?', h: 'On évitera les exercices qui la sollicitent le plus.', multi: true, o: () => LIST(GENE), no: 'Non, aucune', r: 'À ménager' },
     avis: { t: 'Es-tu dans l’une de ces situations ?', h: 'Problème de cœur, douleur à l’effort, traitement ou opération récente, grossesse ou accouchement récent.', o: () => [[true, 'Oui, au moins une'], [false, 'Non, aucune']], r: 'Santé' }
   };
@@ -56,6 +56,7 @@ const QUIZ = (() => {
     o.push({ debutant: 'On commence avec peu de séries, le temps d’apprendre les gestes.', intermediaire: 'Le nombre de séries monte petit à petit sur 12 semaines.', regulier: 'Tu fais une série de plus par exercice, vu ton entraînement.' }[q.niveau]);
     o.push(`Les premières séances sont plus courtes. Elles montent vers ${q.duree} minutes au fil des semaines.`);
     if (q.lieu !== 'salle') o.push(q.eq.length ? `À la maison, tu utilises : ${list(q.eq.map(e => EQ[e].toLowerCase()))}.` : 'À la maison, tout se fait sans matériel.');
+    o.push('Chaque jour, tu peux choisir la salle ou la maison, et ajuster les séries, les répétitions ou la durée.');
     if (q.gene.length) o.push(`On évite les exercices les plus exigeants pour ${list(q.gene.map(g => ({ genou: 'tes genoux', epaule: 'tes épaules', dos: 'ton dos', poignet: 'tes poignets' }[g])))}. Si tu as mal, arrête.`);
     if (q.age >= 50) o.push('Les repos sont plus longs et l’échauffement plus complet.');
     if (PLAN.soft()) o.push('Pas de sauts, et une marge d’effort plus grande.');

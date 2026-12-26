@@ -10,8 +10,8 @@ const PLAN = (() => {
 
   /* ——— Ce que chaque exercice demande ——— */
   const GYM = ['velo', 'rameur', 'presse', 'couche', 'incline', 'tirage', 'rowing', 'legcurl', 'hipthrust', 'facepull', 'triceps'];
-  /* À la maison : au moins un de ces matériels (kb kettlebell, halt haltères, corde, band élastique) */
-  const NEED = { goblet: ['kb', 'halt'], fente: ['kb', 'halt'], rowhalt: ['halt'], rdl: ['halt'], epaules: ['halt'], lateral: ['halt'], curl: ['halt'], fermier: ['halt'], corde: ['corde'], swing: ['kb'], rdlkb: ['kb'], rowkb: ['kb'], presskb: ['kb'], bandrow: ['band'], apart: ['band'], bandlat: ['band'], bandcurl: ['band'], bandtri: ['band'], passage: ['band'] };
+  /* À la maison : au moins un de ces matériels (kb kettlebell, halt haltères, corde, band élastique, et les appareils) */
+  const NEED = { velo: ['velo'], tapis: ['tapis'], rameur: ['rameur'], goblet: ['kb', 'halt'], fente: ['kb', 'halt'], rowhalt: ['halt'], rdl: ['halt'], epaules: ['halt'], lateral: ['halt'], curl: ['halt'], fermier: ['halt'], corde: ['corde'], swing: ['kb'], rdlkb: ['kb'], rowkb: ['kb'], presskb: ['kb'], bandrow: ['band'], apart: ['band'], bandlat: ['band'], bandcurl: ['band'], bandtri: ['band'], passage: ['band'] };
   /* Exercices écartés selon la zone sensible, ou pour éviter les impacts */
   const AVOID = {
     genou: ['corde', 'squatbas', 'squat', 'goblet', 'fente', 'fentelibre', 'climber', 'genoux', 'ouverture', 'hanche', 'enfant', 'cheville', 'presse', 'pompesg'],
@@ -26,7 +26,7 @@ const PLAN = (() => {
   const soft = () => P.avis || P.age >= 65 || (P.age >= 55 && P.niveau === 'debutant');
   const banned = () => new Set([...P.gene, ...(soft() ? ['impact'] : []), ...(P.avis ? ['avis'] : [])].flatMap(g => AVOID[g] || []));
   /* Un exercice est-il faisable à cet endroit avec ce profil ? */
-  const can = (id, at) => !banned().has(id) && (at === 'salle' ? !['bandrow', 'bandlat', 'bandcurl', 'bandtri', 'passage', 'apart', 'corde', 'dips'].includes(id) : !GYM.includes(id) && (!NEED[id] || NEED[id].some(e => P.eq.includes(e))));
+  const can = (id, at) => !banned().has(id) && (at === 'salle' ? !['bandrow', 'bandlat', 'bandcurl', 'bandtri', 'passage', 'apart', 'corde', 'dips'].includes(id) : NEED[id] ? NEED[id].some(e => P.eq.includes(e)) : !GYM.includes(id));
 
   /* ——— Choix par famille de gestes, du préféré au dernier recours ——— */
   const PICK = {
@@ -43,9 +43,9 @@ const PLAN = (() => {
     gainage: { salle: ['planche', 'deadbug', 'lateralp'], maison: ['planche', 'deadbug', 'lateralp'] },
     flancs: { salle: ['lateralp', 'deadbug', 'birddog'], maison: ['lateralp', 'deadbug', 'birddog'] },
     porter: { salle: ['fermier', 'planche', 'deadbug'], maison: ['fermier', 'deadbug', 'planche'] },
-    souffle: { salle: ['rameur', 'velo'], maison: ['corde', 'genoux', 'climber'] },
-    souffle2: { salle: ['velo', 'rameur'], maison: ['climber', 'genoux', 'corde'] },
-    chauffe: { salle: ['velo', 'rameur'], maison: ['corde', 'genoux', 'marche'] },
+    souffle: { salle: ['rameur', 'velo'], maison: ['velo', 'tapis', 'rameur', 'corde', 'genoux', 'climber'] },
+    souffle2: { salle: ['velo', 'rameur'], maison: ['rameur', 'tapis', 'velo', 'climber', 'genoux', 'corde'] },
+    chauffe: { salle: ['velo', 'rameur'], maison: ['velo', 'tapis', 'rameur', 'corde', 'genoux', 'marche'] },
     m1: { salle: ['ouverture', 'chat', 'cheville', 'hanche'] }, m2: { salle: ['chat', 'cheville', 'squatbas', 'hanche'] },
     calme: { salle: ['enfant', 'chien', 'hanche'] }
   };
@@ -148,7 +148,7 @@ const PLAN = (() => {
     for (let k = 0; k < 2 * L.length && t() > D + 2; k++) { const i = L[L.length - 1 - k % L.length]; i.plus = (i.plus || 0) - 1; }
     while (t() > D + 3 && L.length > 3) { const i = L.pop(); items.splice(items.indexOf(i), 1); }
     for (let k = 0; k < top * L.length && t() < D * .85; k++) { const i = L[k % L.length]; i.plus = (i.plus || 0) + 1; if (t() > D + 2) { i.plus--; } }
-    const miss = Math.floor(D - t()), walk = where === 'salle' ? 'velo' : 'marche';
+    const miss = Math.floor(D - t()), walk = where === 'salle' ? 'velo' : ['velo', 'tapis', 'marche'].find(e => can(e, where));
     if (miss >= 5) items.push({ ex: walk, sec: Math.min(P.but === 'muscle' ? 10 : 20, miss) * 60 });
     return [...items, ...end];
   }
@@ -163,17 +163,26 @@ const PLAN = (() => {
     Object.keys(TYPES).forEach(id => {
       const turn = { F1: 0, F2: 1, F3: 1, F4: 0, E1: 0, E2: 1 }[id] || 0, T = TYPES[id];
       SESSIONS[id] = { n: T.n, p: T.p, at: 'salle', alt: id + 'h', items: compose(id, 'salle', turn) };
-      SESSIONS[id + 'h'] = { n: T.n, p: T.p, at: 'maison', items: compose(id, 'maison', turn) };
+      SESSIONS[id + 'h'] = { n: T.n, p: T.p, at: 'maison', alt: id, items: compose(id, 'maison', turn) };
     });
     order = list.map(id => inGym.has(id) ? id : id + 'h');
     return order.slice();
   }
 
   /* Exercices remplacés par l’utilisateur : { séance: { exercice d’origine: remplaçant } }, fourni par app.js */
-  let subs = () => ({});
-  const use = f => { subs = f; };
+  let subs = () => ({}), doses = () => ({});
+  const use = (f, g) => { subs = f; doses = g; };
+  /* Séries, répétitions ou durée choisies par l’utilisateur : { séance: { exercice d’origine: { sets, sec | reps } } }. « plan » garde ce qui était prévu. */
+  const tune = (id, key, o) => {
+    const c = (doses()[id] || {})[key]; if (!c || !(o.sec ? c.sec : c.reps)) return o;
+    return { ...o, sets: c.sets, ...(o.sec ? { sec: c.sec } : { reps: c.reps }), rest: Math.max(o.rest, c.sets > 1 && o.kind !== 'prep' ? 15 : 0), plan: { sets: o.sets, sec: o.sec, reps: o.reps } };
+  };
   const change = (id, o) => { const n = (subs()[id] || {})[o.ex]; return n && can(n, SESSIONS[id].at) ? { ...o, ex: n, from: o.ex, side: !!EX[n].u } : o; };
-  const build = (id, week) => SESSIONS[id].items.map(i => change(id, resolve(i, week)));
+  /* key : l’exercice d’origine, suivi de .2 s’il revient une deuxième fois dans la séance */
+  function build(id, week) {
+    const n = {};
+    return SESSIONS[id].items.map(i => { n[i.ex] = (n[i.ex] || 0) + 1; const key = i.ex + (n[i.ex] > 1 ? '.' + n[i.ex] : ''); return { ...tune(id, key, change(id, resolve(i, week))), key }; });
+  }
   const minutes = (id, week) => Math.round(lasts(build(id, week), SESSIONS[id].at));
   /* Répétitions à garder en réserve */
   const reserve = week => PHASES[Math.floor((week - 1) / 4)].rir + (week % 4 === 0 ? 1 : 0) + (soft() || P.age < 18 ? 1 : 0) - (P.niveau === 'regulier' && week > 8 ? 1 : 0);
