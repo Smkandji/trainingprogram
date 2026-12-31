@@ -119,7 +119,18 @@ const PLAN = (() => {
   const BASE = { main: 3, acc: 3, home: 3, swing: 4, rope: 10, inter: 5, walk: 3, fcore: 3, mob: 2 };
   const ruleOf = (ex, f, at) => f === 'mobilite' ? 'mob' : f === 'abdos' ? 'fcore' : ex === 'swing' ? 'swing' : ex === 'fermier' ? 'walk' : f === 'cardio' && EX[ex].k.includes('t') ? (ex === 'corde' ? 'rope' : 'inter') : at === 'salle' && HEAVY.includes(ex) ? 'main' : at === 'salle' && LOADED.includes(ex) ? 'acc' : 'home';
   const turn = (l, n) => l.map((_, i) => l[(i + n) % l.length]);
-  const freeId = o => ['L', o.at, Object.keys(FOCUS).filter(f => o.f.includes(f)).join('+'), o.min, o.fin ? 1 : 0, o.lvl, o.v].join('.');
+  const freeId = o => ['L', o.at, Object.keys(FOCUS).filter(f => o.f.includes(f)).join('+'), o.min, o.fin ? 1 : 0, o.lvl, o.v, ...(o.tired ? ['leger'] : []), ...(o.pain?.length ? ['sans+' + Object.keys(PAIN).filter(p => o.pain.includes(p)).join('+')] : [])].join('.');
+  /* Zones douloureuses : muscles et exercices à écarter. Liste volontairement large. */
+  const PAIN = {
+    epaule: { n: 'Épaule', g: ['epaules', 'pectoraux', 'triceps', 'dos'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'passage', 'jack', 'thorax', 'birddog', 'superman', 'swing', 'corde', 'fermier', 'rameur', 'curl', 'bandcurl', 'chat'] },
+    coude: { n: 'Coude', g: ['biceps', 'triceps', 'pectoraux', 'epaules'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'swing', 'corde', 'fermier', 'rameur', 'rdl', 'rdlkb', 'goblet', 'thorax'] },
+    poignet: { n: 'Poignet', g: ['pectoraux', 'biceps', 'triceps'], x: ['climber', 'burpee', 'chien', 'birddog', 'chat', 'thorax', 'swing', 'corde', 'fermier', 'rameur', 'planche', 'lateralp', 'ouverture', 'epaules', 'presskb', 'lateral', 'goblet', 'rdl', 'rdlkb', 'fente'] },
+    dos: { n: 'Dos', g: ['dos', 'ischios'], x: ['goblet', 'swing', 'burpee', 'corde', 'jack', 'genoux', 'climber', 'fermier', 'hipthrust', 'presse', 'epaules', 'presskb', 'squat', 'fente', 'fentelibre', 'pompes', 'pompesg', 'planche', 'lateralp', 'thorax', 'rameur'] },
+    hanche: { n: 'Hanche', g: ['cuisses', 'fessiers', 'ischios', 'hanches'], x: ['corde', 'genoux', 'climber', 'burpee', 'jack', 'velo', 'rameur', 'squatbas', 'enfant', 'fermier', 'marche', 'deadbug', 'birddog'] },
+    genou: { n: 'Genou', g: ['cuisses'], x: ['corde', 'genoux', 'burpee', 'jack', 'swing', 'velo', 'rameur', 'climber', 'squatbas', 'enfant', 'legcurl', 'hipthrust', 'pont', 'birddog', 'chat', 'thorax', 'hanche', 'ouverture', 'pompesg', 'fermier', 'cheville', 'marche'] },
+    cheville: { n: 'Cheville', g: ['cuisses', 'mollets'], x: ['corde', 'jack', 'genoux', 'burpee', 'climber', 'swing', 'squatbas', 'cheville', 'chien', 'fermier', 'rameur', 'velo', 'marche', 'enfant'] }
+  };
+  const sore = (pain, ex) => pain.some(p => PAIN[p].x.includes(ex) || PAIN[p].g.some(g => EX[ex].g.includes(g)));
   function freeName(f) {
     const n = f.map((k, i) => i ? FOCUS[k].toLowerCase().replace('tabata', 'Tabata') : FOCUS[k]);
     return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n.at(-1) : n[0];
@@ -140,48 +151,49 @@ const PLAN = (() => {
   function revive(id) {
     if (typeof id !== 'string') return false; if (Object.hasOwn(SESSIONS, id)) return true;
     if (id[0] === 'T') return reviveCirc(id);
-    const m = /^L\.(salle|maison)\.([a-z+]+)\.(20|30|45|60)\.([01])\.(facile|moyen|difficile)\.(\d{1,2})$/.exec(id); if (!m) return false;
+    const m = /^L\.(salle|maison)\.([a-z+]+)\.(20|30|45|60)\.([01])\.(facile|moyen|difficile)\.(\d{1,2})(\.leger)?(?:\.sans\+([a-z+]+))?$/.exec(id); if (!m) return false;
     const at = m[1], F = m[2].split('+'), min = +m[3], fin = m[4] === '1', lvl = m[5], v = +m[6];
     if (F.length > 4 || min < least(F.length) || F.some(f => !Object.hasOwn(FOCUS, f)) || new Set(F).size !== F.length) return false;
-    const used = new Set(), len = (l, w = 6) => span(at, l.map(i => resolve(i, w)));
-    const it = (ex, rule, o) => ({ ex, rule, side: EX[ex].u && !(rule === 'inter') ? 1 : 0, n: BASE[rule], ...o });
+    const tired = !!m[7], pain = m[8] ? m[8].split('+') : []; if (pain.some(p => !Object.hasOwn(PAIN, p))) return false;
+    const ok = ex => !sore(pain, ex), used = new Set(), len = (l, w = 6) => span(at, l.map(i => resolve(i, w)));
+    const it = (ex, rule, o) => ({ ex, rule, side: EX[ex].u && !(rule === 'inter') ? 1 : 0, n: tired && BASE[rule] ? Math.max(2, Math.round(BASE[rule] * .7)) : BASE[rule], ...o });
     /* Échauffement : inutile avant de la mobilité seule */
-    const calm = F.every(f => f === 'mobilite'), hot = at === 'salle' ? 'velo' : F.includes('cardio') ? 'genoux' : 'corde', warm = [];
-    if (!calm) { used.add(hot); warm.push(at === 'salle' ? T(hot, min === 20 ? 180 : 300) : T(hot, min === 20 ? 60 : 90, 0, 2)); }
+    const calm = F.every(f => f === 'mobilite'), hot = [at === 'salle' ? 'velo' : F.includes('cardio') ? 'genoux' : 'corde', 'marche'].find(ok), warm = [];
+    if (!calm && hot) { used.add(hot); warm.push(at === 'salle' ? T(hot, min === 20 ? 180 : 300) : T(hot, min === 20 ? 60 : 90, 0, 2)); }
     /* Finisher : abdos et gainage pas déjà au menu, puis mobilité */
-    const end = [], tab = [], work = [], core = turn(['planche', 'deadbug', 'lateralp', 'birddog', 'climber'], v), mob = turn(['hanche', 'thorax', 'chien', 'squatbas', 'cheville', 'ouverture', 'chat'], v);
+    const end = [], tab = [], work = [], core = turn(['planche', 'deadbug', 'lateralp', 'birddog', 'climber'].filter(ok), v), mob = turn(['hanche', 'thorax', 'chien', 'squatbas', 'cheville', 'ouverture', 'chat'].filter(ok), v);
     /* Tabata : seul, il remplit la séance ; en combo, un bloc */
     if (F.includes('tabata')) {
       const goal = F.length > 1 ? 1 : TABATA[lvl].max, room = min - (fin ? (min === 20 ? 6 : 11) : 0) + 2;
-      for (const d of turn(DUOS[lvl], v)) { if (tab.length >= goal || tab.length && len([...warm, ...tab, { ex: d[0], moves: d, lvl }]) > room) break; if (d.some(x => used.has(x))) continue; d.forEach(x => used.add(x)); tab.push({ ex: d[0], moves: d, lvl, rule: 'tabata', bloc: tab.length + 1 }); }
+      for (const d of turn(DUOS[lvl], v)) { if (tab.length >= goal || tab.length && len([...warm, ...tab, { ex: d[0], moves: d, lvl }]) > room) break; if (d.some(x => used.has(x) || !ok(x))) continue; d.forEach(x => used.add(x)); tab.push({ ex: d[0], moves: d, lvl, rule: 'tabata', bloc: tab.length + 1 }); }
     }
     const themes = F.filter(f => f !== 'tabata'), keep = themes.includes('abdos') ? 2 : 0;
     if (fin) {
-      const goal = min === 20 ? 5 : 10, top = min === 20 ? 7 : 13, free = core.filter(e => !used.has(e)).slice(keep ? 3 : 0), m2 = mob.slice(themes.includes('mobilite') ? 4 : 0), F1 = (ex, rule) => it(ex, rule, { fin: 1, n: rule === 'fcore' ? 3 : 1 }), calmEnd = F1('enfant', 'fmob');
+      const goal = min === 20 ? 5 : 10, top = min === 20 ? 7 : 13, free = core.filter(e => !used.has(e)).slice(keep ? 3 : 0), m2 = mob.slice(themes.includes('mobilite') ? 4 : 0), F1 = (ex, rule) => it(ex, rule, { fin: 1, n: rule === 'fcore' ? (tired ? 2 : 3) : 1 }), calmEnd = F1('enfant', 'fmob');
       for (const [ex, r] of [...free.slice(0, min === 20 ? 1 : 2).map(e => [e, 'fcore']), ...m2.map(e => [e, 'fmob'])]) { if (len([...end, calmEnd], 1) >= goal - .4) break; const x = F1(ex, r); if (len([...end, x, calmEnd], 1) <= top) { end.push(x); used.add(ex); } }
-      end.push(calmEnd); used.add('enfant');
+      if (ok('enfant')) { end.push(calmEnd); used.add('enfant'); }
     }
     /* Chaque thème à tour de rôle, tant qu’il reste du temps */
     const all = () => [...warm, ...work, ...tab, ...end], from = {};
-    for (const f of themes) from[f] = f === 'abdos' || f === 'mobilite' ? POOL[f][at] : turn(POOL[f][at], v);
+    for (const f of themes) from[f] = f === 'abdos' || f === 'mobilite' ? POOL[f][at] : turn(POOL[f][at].filter(ok), v);
     if (from.abdos) from.abdos = core; if (from.mobilite) from.mobilite = mob;
     for (let go = 1, round = 0; go; round++) {
       go = 0;
       for (const f of themes) {
-        const ex = from[f].find(e => !used.has(e)); if (!ex || work.length >= 9) continue;
+        const ex = from[f].find(e => !used.has(e)); if (!ex || work.length >= (tired ? 5 : 9)) continue;
         const x = it(ex, ruleOf(ex, f, at), { f }); if (round && len([...all(), x]) > min + 2) continue;
         used.add(ex); work.push(x); go = 1;
       }
     }
     /* Il reste du temps : une série de plus par exercice */
-    for (const x of work) if (x.rule !== 'rope' && len(all()) < min - 3) x.n++;
+    if (!tired) for (const x of work) if (x.rule !== 'rope' && len(all()) < min - 3) x.n++;
     const rank = f => ({ cardio: 1, abdos: 3, mobilite: 4 })[f] || 0;
     work.sort((a, b) => rank(a.f) - rank(b.f));
     const main = [...work.filter(x => rank(x.f) < 2), ...tab, ...work.filter(x => rank(x.f) > 2)].map(({ f, ...x }) => x);
     if (!main.length) return false;
-    SESSIONS[id] = { n: F.length === 1 && F[0] === 'tabata' ? 'Tabata ' + TABATA[lvl].n.toLowerCase() : freeName(F), at, p: 'force', free: { at, f: F, min, fin, lvl, v }, items: [...warm, ...main, ...end] };
+    SESSIONS[id] = { n: F.length === 1 && F[0] === 'tabata' ? 'Tabata ' + TABATA[lvl].n.toLowerCase() : freeName(F), at, p: 'force', free: { at, f: F, min, fin, lvl, v, tired, pain }, items: [...warm, ...main, ...end] };
     return true;
   }
-  return { PHASES, SESSIONS, WEEKS, FOCUS, TABATA, freeId, circId, revive, least, build, minutes, finisher, time, use };
+  return { PHASES, SESSIONS, WEEKS, FOCUS, TABATA, PAIN, freeId, circId, revive, least, build, minutes, finisher, time, use };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

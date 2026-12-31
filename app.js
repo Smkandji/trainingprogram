@@ -49,7 +49,7 @@ function clean(o) {
   /* Séances au choix : on les recrée avant de lire l’historique */
   for (const id of [...(Array.isArray(o.logs) ? o.logs.map(l => l && l.s) : []), o.run && o.run.s, ...Object.keys(o.subs || {}), ...Object.keys(o.doses || {})]) PLAN.revive(id);
   const m = o.mix || {}, mf = (Array.isArray(m.f) ? m.f : []).filter(f => Object.hasOwn(PLAN.FOCUS, f)).slice(0, 4);
-  out.mix = { f: mf, min: Math.max([20, 30, 45, 60].includes(m.min) ? m.min : 45, PLAN.least(mf.length)), fin: m.fin !== false, lvl: Object.hasOwn(PLAN.TABATA, m.lvl) ? m.lvl : 'moyen', v: Math.min(99, num(m.v)) };
+  out.mix = { f: mf, min: Math.max([20, 30, 45, 60].includes(m.min) ? m.min : 45, PLAN.least(mf.length)), fin: m.fin !== false, lvl: Object.hasOwn(PLAN.TABATA, m.lvl) ? m.lvl : 'moyen', v: Math.min(99, num(m.v)), type: ['force', 'cardio', 'tabata', 'mobilite'].includes(m.type) ? m.type : '', alt: num(m.alt, 99), own: m.own === true, day: isDate(m.day) ? m.day : '', tired: m.tired === true, pain: (Array.isArray(m.pain) ? m.pain : []).filter(p => Object.hasOwn(PLAN.PAIN, p)) };
   out.ch = (Array.isArray(o.ch) ? o.ch : []).filter(c => c && /^c[a-z0-9]+$/.test(c.id) && EX[c.ex] && isDate(c.from) && num(c.goal) && num(c.days)).map(c => ({ id: c.id, ex: c.ex, goal: num(c.goal, 2000), days: num(c.days, 365), from: c.from, time: /^\d\d:\d\d$/.test(c.time) ? c.time : '18:00', log: Object.fromEntries(Object.entries(c.log || {}).filter(([d]) => isDate(d)).map(([d, n]) => [d, num(n, 5000)])) }));
   const lim = (v, a, b) => Math.min(b, Math.max(a, Math.round(num(v))));
   out.circ = (Array.isArray(o.circ) ? o.circ : [{ id: 'k1', n: 'Mon circuit', moves: ['corde', 'burpee', 'swing', 'jack', 'climber'], sec: 25, rest: 10, tours: 5, pause: 60, warm: true, fin: out.mix.fin }]).filter(c => c && /^k[a-z0-9]+$/.test(c.id) && Array.isArray(c.moves)).map(c => ({ id: c.id, n: String(c.n || 'Circuit').slice(0, 30), moves: [...new Set(c.moves.filter(e => typeof e === 'string' && Object.hasOwn(EX, e)))].slice(0, 10), sec: lim(c.sec, 10, 90), rest: lim(c.rest, 5, 60), tours: lim(c.tours, 1, 10), pause: lim(c.pause, 15, 180), warm: c.warm !== false, fin: c.fin !== false })).filter(c => c.moves.length > 1);
@@ -127,6 +127,9 @@ const ICO = {
   tendance: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   profil: '<circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6"/>',
   bas: '<path d="m7 10 5 5 5-5"/>',
+  conseil: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>',
+  fatigue: '<path d="M3 8h15v8H3zM21 11v2M6.500 11v2"/>',
+  douleur: '<path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.500h.01"/>',
   retour: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   maison: '<path d="M5 10.500V19a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-8.500"/><path d="M2.500 12 12 3.500l9.500 8.500"/><path d="M9.500 20.500V16a2.500 2.500 0 0 1 5 0v4.500z"/>'
 };
@@ -146,11 +149,11 @@ function toast(msg, undo) {
 function lastSets(id) {
   for (let i = S.logs.length - 1; i >= 0; i--) { const v = S.logs[i].ex[id]; if (v && v.some(s => s.kg)) return { sets: v.filter(s => s.kg), log: S.logs[i] }; }
 }
-function advise(id, w) {
+function advise(id, w, soft) {
   const l = lastSets(id), x = EX[id];
   if (!l) return { kg: 0, txt: `Première fois : choisis un poids où il te resterait ${phase(w).rir + (light(w) ? 1 : 0)} répétitions possibles.` };
   const kg = Math.max(...l.sets.map(s => s.kg)), past = `Dernière fois : ${fmt(kg)} kg × ${l.sets.map(s => s.r).join(', ')}.`;
-  if (light(w)) return { kg: Math.max(x.w, Math.round(kg * .9 / x.w) * x.w), txt: past + ' Semaine légère, on baisse un peu.' };
+  if (light(w) || soft) return { kg: Math.max(x.w, Math.round(kg * .9 / x.w) * x.w), txt: past + (soft ? ' Tu es fatigué, on baisse un peu.' : ' Semaine légère, on baisse un peu.') };
   if (l.log.feel !== 'dur' && l.sets.every(s => s.r >= s.t)) return { kg: Math.round((kg + x.w) * 10) / 10, txt: past + ' Objectif atteint, on monte.' };
   return { kg, txt: past + ' Garde ce poids et vise toutes les répétitions.' };
 }
@@ -311,6 +314,78 @@ function vToday() {
     ${defiToday()}${card}</div>`;
 }
 
+/* ——— Conseil ———
+   Tout vient de l’historique : ce qui a été travaillé, et quand. Un muscle se repose environ 48 h. */
+const MUS = { jambes: 'jambes', fessiers: 'fessiers', dos: 'dos', epaules: 'épaules', pectoraux: 'poitrine', biceps: 'biceps', triceps: 'triceps' };
+const musOf = ex => ({ cuisses: 'jambes', ischios: 'jambes', mollets: 'jambes' })[EX[ex].g[0]] || EX[ex].g[0];
+/* Ce qu’une séance a fait travailler, sans l’échauffement ni le finisher */
+function worked(l) {
+  const did = Object.keys(l.ex).filter(id => l.ex[id].length), mus = new Set(), types = new Set();
+  for (const i of PLAN.build(l.s, l.w)) {
+    if (i.kind === 'prep' || i.fin) continue;
+    for (const ex of i.moves || [i.ex]) { if (did.length && !did.includes(ex)) continue; mus.add(musOf(ex)); types.add(i.kind === 'tabata' ? 'tabata' : ['rope', 'inter', 'swing', 'walk'].includes(i.kind) ? 'cardio' : i.kind === 'mob' ? 'mobilite' : i.kind === 'fcore' ? 'abdos' : 'force'); }
+  }
+  return { mus, types };
+}
+/* Nombre de jours depuis la dernière fois : Infinity si jamais */
+function body() {
+  const t = today(), mus = {}, type = {}, at = (o, k) => o[k] ?? Infinity;
+  for (const l of S.logs) { const n = between(l.d, t); if (n < 0) continue; const w = worked(l); w.mus.forEach(m => mus[m] = Math.min(at(mus, m), n)); w.types.forEach(k => type[k] = Math.min(at(type, k), n)); }
+  const days = new Set(S.logs.map(l => l.d)); let row = 0; for (let d = days.has(t) ? t : plus(t, -1); days.has(d); d = plus(d, -1)) row++;
+  return { mus: m => at(mus, m), type: k => at(type, k), row, now: days.has(t) };
+}
+const ago = n => n === 0 ? 'aujourd’hui' : n === 1 ? 'hier' : n < 7 ? fr(plus(today(), -n), { weekday: 'long' }) : `il y a ${n} jours`;
+const since = n => n < 7 ? 'depuis ' + ago(n) : n < 60 ? `depuis ${n} jours` : 'depuis longtemps';
+const ensemble = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l.at(-1) : l[0] || '';
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+/* Le type conseillé aujourd’hui, avec sa raison */
+function advice() {
+  const b = body(), f = b.type('force'), c = Math.min(b.type('cardio'), b.type('tabata'));
+  if (!S.logs.length) return { type: 'force', why: 'Pour commencer, une séance corps entier est la meilleure base.' };
+  if (b.now) return { type: 'mobilite', why: 'Tu t’es déjà entraîné aujourd’hui. Un peu de souplesse suffit, ou rien du tout.' };
+  if (Math.min(f, c) > 9) return { type: 'force', why: 'Ça fait un moment. On reprend par une séance corps entier, sans forcer.' };
+  if (b.row >= 3) return { type: 'mobilite', why: `Tu as enchaîné ${b.row} jours. Une séance douce t’aidera à récupérer.` };
+  if (f >= 2 && c <= f + 2) return { type: 'force', why: f === Infinity ? 'Tu n’as pas encore fait de force ici.' : `${c < 2 ? `${cap1(ago(c))}, c’était cardio. ` : ''}Tu n’as pas fait de force ${since(f)}.` };
+  if (c >= 2) { const t = S.logs.length > 5 && b.type('tabata') > b.type('cardio') ? 'tabata' : 'cardio'; return { type: t, why: c === Infinity ? 'Tu n’as pas encore fait de cardio ici. Ton souffle en a besoin aussi.' : `Ton souffle n’a pas travaillé ${since(c)}.` }; }
+  return { type: 'mobilite', why: 'Tes muscles et ton souffle ont travaillé ces deux derniers jours. Récupère en douceur.' };
+}
+const SPLIT = [['jambes', 'fessiers'], ['dos', 'epaules'], ['pectoraux', 'triceps'], ['dos', 'biceps'], ['epaules', 'triceps']];
+/* Avec une zone à éviter, il faut au moins deux exercices de travail pour que la séance ait un sens */
+const enough = id => {
+  if (!PLAN.revive(id)) return false; const s = PLAN.SESSIONS[id]; if (!s.free.pain?.length) return true;
+  const ex = s.items.filter(i => i.rule && !i.fin).flatMap(i => i.moves || i.ex); return ex.length > 1 && s.free.f.every(f => !MUS[f] || ex.some(e => musOf(e) === f || EX[e].g.includes(f)));
+};
+const canDo = f => enough(PLAN.freeId({ ...S.mix, f, at: S.at }));
+/* Zones de force possibles, de la plus reposée à la moins reposée. On ménage aussi ce que la prochaine séance prévue fera travailler. */
+function zones() {
+  const b = body(), full = b.type('force') > 9, nxt = new Set(PLAN.build(plan(todo()[0]), S.w).filter(i => i.kind !== 'prep' && !i.fin).map(i => musOf(i.ex)));
+  const score = f => Math.min(...f.map(m => Math.min(8, b.mus(m)))) * 2 + f.reduce((a, m) => a + Math.min(8, b.mus(m)), 0) / f.length - f.filter(m => nxt.has(m)).length - (f.some(m => b.mus(m) < 2) ? 50 : 0);
+  const l = SPLIT.filter(canDo).sort((x, y) => score(y) - score(x));
+  return full && canDo(['force']) ? [['force'], ...l] : l;
+}
+/* Applique le conseil : l’appli choisit la zone, « alt » passe à la proposition suivante */
+function propose(type, alt = 0) {
+  const m = S.mix; Object.assign(m, { type, alt, own: false, v: 0 });
+  if (m.day !== today()) Object.assign(m, { day: today(), tired: false, pain: [] });
+  if (type !== 'force') {
+    m.f = [type]; m.v = alt % 12;
+    if (type === 'tabata' && !alt) { const b = body(), tired = v => { const id = PLAN.freeId({ ...m, v, at: S.at }); return PLAN.revive(id) ? PLAN.SESSIONS[id].items.flatMap(i => i.moves || []).filter(e => b.mus(musOf(e)) < 2).length : 99; }; m.v = [0, 1, 2, 3].sort((x, y) => tired(x) - tired(y))[0]; }
+  } else { const z = zones(); m.f = z.length ? z[alt % z.length] : ['force']; m.v = z.length ? Math.floor(alt / z.length) % 12 : 0; }
+  m.min = Math.max(m.min, PLAN.least(m.f.length)); save();
+}
+/* Pourquoi cette séance */
+function whyCard() {
+  const m = S.mix, b = body(), ms = m.f.filter(f => MUS[f]), rest = Object.keys(MUS).filter(k => b.mus(k) < 2), hot = ms.filter(k => rest.includes(k)), ready = ms.filter(k => !rest.includes(k)); let t;
+  if (hot.length) t = `${cap1(ensemble(hot.map(k => MUS[k])))} : déjà au travail ${ago(Math.min(...hot.map(b.mus)))}. ${m.own ? 'Garde des charges légères, ou choisis une autre zone.' : 'Toutes les zones récupèrent encore : reste léger, ou préfère la mobilité.'}`;
+  else if (m.own) t = 'C’est ton choix, et ces zones sont prêtes à travailler.';
+  else if (m.type === 'force' && m.f[0] === 'force') t = S.logs.length ? 'Ça fait un moment que tu n’as pas fait de force. On reprend par tout le corps.' : 'Au début, travailler tout le corps est ce qui fait progresser le plus vite.';
+  else if (m.type === 'force') { const far = Math.min(...ms.map(b.mus)); t = `${rest.length ? `${cap1(ensemble(rest.map(k => MUS[k])))} : au travail ${ago(Math.min(...rest.map(b.mus)))}, on laisse récupérer. ` : ''}${far === Infinity ? 'Cette zone n’a pas encore travaillé ici.' : `Cette zone n’a pas travaillé ${since(far)}.`}`; }
+  else if (m.type === 'mobilite') t = b.row >= 3 ? `Tu as enchaîné ${b.row} jours. Bouger en douceur aide à récupérer.` : 'Pour garder des gestes amples et moins de raideur. Sans fatigue.';
+  else { const c = Math.min(b.type('cardio'), b.type('tabata')); t = c === Infinity ? 'Tu n’as pas encore travaillé ton souffle ici.' : c < 2 ? `Ton souffle a déjà travaillé ${ago(c)}. Vas-y à ton rythme.` : `Ton souffle n’a pas travaillé ${since(c)}.`; }
+  const dots = ms.length ? `<div class="dots9">${ready.length ? `<span><i></i>Prêt : ${ensemble(ready.map(k => MUS[k]))}</span>` : ''}${rest.length ? `<span class="w"><i></i>Au repos : ${ensemble(rest.map(k => MUS[k]))}</span>` : ''}</div>` : '';
+  return `<div class="why"><b>Pourquoi cette séance ?</b><p>${t}</p>${dots}</div>`;
+}
+
 /* ——— Séance au choix ——— */
 const mixId = () => PLAN.freeId({ ...S.mix, at: S.at });
 /* Dernier Tabata : on propose le niveau d’après ou d’avant selon le ressenti */
@@ -320,25 +395,38 @@ function tabHint() {
   return to ? ` Le dernier t’a paru ${l.feel === 'dur' ? 'trop dur' : 'facile'} : essaie ${PLAN.TABATA[to].n.toLowerCase()}.` : '';
 }
 const COMBOS = [['pectoraux', 'triceps'], ['dos', 'biceps'], ['jambes', 'fessiers'], ['force', 'tabata'], ['cardio', 'abdos']];
-const mixInfo = () => { const m = S.mix, id = m.f.length ? mixId() : '', ok = id && PLAN.revive(id); return { m, id: ok ? id : '', mins: ok ? PLAN.minutes(id, S.w) : 0, fin: ok ? PLAN.finisher(id, S.w) : 0, need: PLAN.least(m.f.length) }; };
+const mixInfo = () => { const m = S.mix; if (m.day !== today()) Object.assign(m, { day: today(), tired: false, pain: [] }); const id = m.f.length ? mixId() : '', ok = id && enough(id); return { m, id: ok ? id : '', mins: ok ? PLAN.minutes(id, S.w) : 0, fin: ok ? PLAN.finisher(id, S.w) : 0, need: PLAN.least(m.f.length) }; };
 const comboName = c => c.map((f, i) => i ? PLAN.FOCUS[f].toLowerCase().replace('tabata', 'Tabata') : PLAN.FOCUS[f]).join(' et ');
-/* S’entraîner : « j’ai envie de quoi ? ». Tout ce qui se lance part d’ici. */
+/* S’entraîner : on choisit une envie, l’appli choisit le reste */
+const TYPES = [['force', 'Charges et muscle', 'goblet'], ['cardio', 'Souffle et endurance', 'genoux'], ['tabata', 'Court et intense', 'jack'], ['mobilite', 'Souplesse et aisance', 'thorax']];
 function vTrain() {
-  const { m, id, mins, fin, need } = mixInfo(), on = v => `aria-pressed="${v}"`, chip = f => `<button data-act="mixf" data-f="${f}" ${on(m.f.includes(f))}>${PLAN.FOCUS[f]}</button>`, T = PLAN.TABATA[m.lvl], A = active();
-  const level = m.f.includes('tabata') ? `<div class="stack"><h3>Niveau du Tabata</h3><div class="three">${Object.entries(PLAN.TABATA).map(([k, t]) => `<button data-act="mixset" data-k="lvl" data-v="${k}" ${on(m.lvl === k)}>${t.n}</button>`).join('')}</div><p class="s">${T.sec} s d’effort, ${T.rest} s de repos, ${T.sets} tours.${tabHint()}</p>${link('circuits', '', 'Choisir moi-même les exercices', 'Mes circuits : effort, repos, tours et pause', 'slim')}</div>` : '';
-  const tune = tuning ? `<div class="stack">${where()}<div class="four">${[20, 30, 45, 60].map(n => `<button data-act="mixset" data-k="min" data-v="${n}" ${on(m.min === n)} ${n < need ? 'disabled' : ''}>${n} min</button>`).join('')}</div>${need > 20 ? `<p class="s">Avec ${m.f.length} thèmes, compte au moins ${need} min.</p>` : ''}
-    <label class="row check"><input type="checkbox" id="mixfin" ${m.fin ? 'checked' : ''}><span>Finir par le finisher<span class="s">Abdos, gainage et mobilité</span></span></label>${mins < m.min - 7 ? `<p class="s">${m.f.includes('tabata') ? 'Le Tabata est intense : plus long, il perd son effet.' : 'Au-delà, tu fatiguerais toujours les mêmes muscles.'} Ajoute un thème pour une séance plus longue.</p>` : ''}</div>` : '';
+  const a = advice(), A = active(), c = S.circ.length === 1 ? S.circ[0] : null;
   return `<div class="wrap"><section><h1>S’entraîner</h1></section>
-  <section class="stack" style="padding-top:20px"><h2>Envie de quoi ?</h2><div class="pick">${['force', 'cardio', 'tabata', 'mobilite', 'pectoraux', 'dos', 'epaules', 'biceps', 'triceps', 'jambes', 'fessiers', 'abdos'].map(chip).join('')}</div>
-  ${id ? `${level}<div class="card stack mixcard"><div class="row between" style="flex-wrap:nowrap"><span><b class="mixname">${PLAN.SESSIONS[id].n}</b><span class="s">${m.f.length ? (S.at === 'salle' ? 'Salle' : 'Maison') : ''}, ${mins} min, ${fin ? 'avec' : 'sans'} finisher</span></span><button data-act="tuneopen" aria-expanded="${tuning}">${tuning ? 'Fermer' : 'Régler'}</button></div>${tune}<a class="btn go" href="#libre">Voir ma séance</a></div>`
-    : `<p class="s">Choisis un ou plusieurs thèmes, quatre au plus. Ou un combo tout prêt :</p><div class="chips">${COMBOS.map(c => `<button data-act="mixc" data-c="${c}">${comboName(c)}</button>`).join('')}</div>`}</section>
-  <section class="stack"><h2>Aussi</h2>${link('circuits', 'swing', 'Circuits Tabata', S.circ.length === 1 ? `${esc(S.circ[0].n)}, ${circLine(S.circ[0])}` : `${S.circ.length} circuits enregistrés`)}${link('programme', 'presse', 'Mon programme', `Semaine ${S.w} sur 12, ${plural(S.ok.length, 'séance')} sur ${S.order.length}`)}${link(S.ch.length ? 'defis' : 'defi', 'burpee', 'Défis', A.length ? `${A.length} en cours, jour ${chStat(A[0]).day} sur ${A[0].days}` : 'Un petit objectif chaque jour')}${link('exercices', 'corde', 'Tous les exercices', `${Object.keys(EX).length - 1} mouvements expliqués`)}</section></div>`;
+  <section class="stack" style="padding-top:20px"><h2>Envie de quoi ?</h2><div class="types">${TYPES.map(([k, d, i]) => `<button data-act="type" data-t="${k}" class="${a.type === k ? 'rec' : ''}"><b>${PLAN.FOCUS[k]}</b><span class="s">${d}</span>${a.type === k ? '<em>Conseillé</em>' : ''}<img src="img/${i}-2.webp" width="640" height="552" alt=""></button>`).join('')}</div>
+  <div class="say">${pic('conseil')}<p><b>Aujourd’hui, je te conseille ${{ force: 'la force', cardio: 'le cardio', tabata: 'un Tabata', mobilite: 'la mobilité' }[a.type]}.</b> ${a.why}</p></div></section>
+  <section class="stack"><h2>Aussi</h2>${link('programme', '', 'Mon programme', `Semaine ${S.w} sur 12, ${plural(S.ok.length, 'séance')} sur ${S.order.length}`, 'slim')}${link('circuits', '', 'Mes circuits Tabata', c ? `${esc(c.n)}, ${circLine(c)}` : `${S.circ.length} circuits enregistrés`, 'slim')}${link(S.ch.length ? 'defis' : 'defi', '', 'Défis', A.length ? `${A.length} en cours, jour ${chStat(A[0]).day} sur ${A[0].days}` : 'Un petit objectif chaque jour', 'slim')}${link('exercices', '', 'Tous les exercices', `${Object.keys(EX).length - 1} mouvements expliqués`, 'slim')}</section></div>`;
 }
+/* La séance proposée : la zone, la raison, puis « Commencer » ou « Adapter » */
 function vMix() {
-  const { m, id, mins, fin } = mixInfo(), L = PLAN.build(id, S.w);
-  return `<div class="hero page"><div class="wrap">${backBtn}<button class="figbox" data-fig="${(L.find(i => i.kind !== 'prep') || L[0]).ex}" aria-label="Mettre l’animation en pause ou la relancer"></button><h1>${PLAN.SESSIONS[id].n}</h1><p class="infos">${lieu(PLAN.SESSIONS[id])}<span>${pic('temps')}${mins} min${fin ? `, dont ${fin} de finisher` : ''}</span></p>
-  <div class="stack">${S.run ? '<a class="btn go" href="#entrainement">Reprendre la séance en cours</a>' : `<button class="go" data-act="start" data-s="${id}" data-w="${S.w}">Commencer</button>`}<button data-act="mixset" data-k="v" data-v="${(m.v + 1) % 12}">${pic('changer')}Proposer d’autres exercices</button></div></div></div>
-  <div class="wrap">${m.f.includes('tabata') ? `<section>${gearCard(L.flatMap(i => i.moves || []))}</section>` : ''}<section>${itemsList(id, S.w)}</section></div>`;
+  const { m, id, mins, fin } = mixInfo(), tags = [m.tired ? ['tired', 'Séance allégée'] : 0, ...m.pain.map(p => [p, 'Sans : ' + PLAN.PAIN[p].n.toLowerCase()])].filter(Boolean);
+  const tagRow = tags.length ? `<div class="pick tags">${tags.map(([k, n]) => `<button data-act="untag" data-k="${k}" aria-label="Enlever : ${n}">${n}<span aria-hidden="true">×</span></button>`).join('')}</div>` : '', hurt = m.pain.length ? '<p class="s">Arrête si un mouvement fait mal. Si la douleur dure ou t’inquiète, vois un médecin.</p>' : '';
+  if (!id) return `<div class="wrap"><section class="stack">${backBtn}<h1>On se repose ?</h1><p>Avec les zones à éviter, il ne reste pas assez d’exercices sûrs pour cette séance.</p>${tagRow}${hurt}<button class="go" data-act="adapt">Adapter</button><a class="btn" href="#entrainer">Choisir une autre envie</a></section></div>`;
+  const s = PLAN.SESSIONS[id], L = PLAN.build(id, S.w), hot = m.f.includes('tabata'), full = m.f.length === 1 && m.f[0] === 'force', T = PLAN.TABATA[m.lvl];
+  return `<div class="hero page mix"><div class="wrap">${backBtn}<button class="figbox" data-fig="${(L.find(i => i.kind !== 'prep') || L[0]).ex}" aria-label="Mettre l’animation en pause ou la relancer"></button><p class="s">${m.own ? 'Ta composition' : m.type ? PLAN.FOCUS[m.type] + ', proposé pour toi' : 'Séance au choix'}</p><h1>${full ? 'Corps entier' : s.n}</h1>
+  <div class="facts"><label class="pl">${pic(S.at)}<select id="at" aria-label="Où tu t’entraînes">${['salle', 'maison'].map(p => `<option value="${p}" ${S.at === p ? 'selected' : ''}>${p === 'salle' ? 'Salle' : 'Maison'}</option>`).join('')}</select>${pic('bas')}</label><span>${mins} min${fin ? `, dont ${fin} de finisher` : ''}</span></div>
+  <div class="stack">${tagRow}${whyCard()}${hurt}${hot ? `<div class="three">${Object.entries(PLAN.TABATA).map(([k, t]) => `<button data-act="mixset" data-k="lvl" data-v="${k}" aria-pressed="${m.lvl === k}">${t.n}</button>`).join('')}</div><p class="s">${T.sec} s d’effort, ${T.rest} s de repos, ${T.sets} tours.${tabHint()}</p>` : ''}${S.run ? '<a class="btn go" href="#entrainement">Reprendre la séance en cours</a>' : `<button class="go" data-act="start" data-s="${id}" data-w="${S.w}">Commencer</button>`}<button data-act="adapt">Adapter</button></div></div></div>
+  <div class="wrap">${hot ? `<section class="stack">${gearCard(L.flatMap(i => i.moves || []))}${link('circuits', '', 'Choisir moi-même les exercices', 'Mes circuits : effort, repos, tours et pause', 'slim')}</section>` : ''}<section><h2 style="margin-bottom:14px">Au programme</h2>${itemsList(id, S.w)}</section></div>`;
+}
+/* ——— « Adapter » : des situations, pas de l’anatomie ——— */
+const sheet = document.createElement('dialog'); sheet.id = 'adapt'; sheet.setAttribute('aria-label', 'Adapter la séance'); document.body.append(sheet);
+sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+function vAdapt(view = '') {
+  const m = S.mix, on = v => `aria-pressed="${v}"`, need = PLAN.least(m.f.length), home = S.at === 'maison', op = (k, i, t, s, v = '') => `<button class="op" data-act="${k}" ${v}><i>${pic(i)}</i><span><b>${t}</b><span class="s">${s}</span></span>${pic('suivant')}</button>`, head = (t, s) => `<h2>${t}</h2>${s ? `<p class="s">${s}</p>` : ''}`, ok = '<button class="go" data-act="adaptok">C’est bon</button>';
+  const html = view === 'temps' ? head('Combien de temps ?') + `<div class="four">${[20, 30, 45, 60].map(n => `<button data-act="mixmin" data-v="${n}" ${on(m.min === n)} ${n < need ? 'disabled' : ''}>${n} min</button>`).join('')}</div>${need > 20 ? `<p class="s">Avec ${m.f.length} thèmes, compte au moins ${need} min.</p>` : ''}<label class="row check"><input type="checkbox" id="mixfin" ${m.fin ? 'checked' : ''}><span>Finir par le finisher<span class="s">Abdos, gainage et mobilité</span></span></label>` + ok
+    : view === 'mal' ? head('Où as-tu mal ?', 'On enlève les exercices qui sollicitent cette zone.') + `<div class="pick">${Object.entries(PLAN.PAIN).map(([k, p]) => `<button data-act="mixpain" data-k="${k}" ${on(m.pain.includes(k))}>${p.n}</button>`).join('')}</div><p class="s">Ce n’est pas un avis médical. Si la douleur est forte, dure ou t’inquiète, repose-toi et vois un médecin.</p>` + ok
+    : view === 'moi' ? head('Tu travailles quoi ?', 'Un ou plusieurs thèmes, quatre au plus.') + `<div class="pick">${['pectoraux', 'dos', 'epaules', 'biceps', 'triceps', 'jambes', 'fessiers', 'abdos', 'force', 'cardio', 'tabata', 'mobilite'].map(f => `<button data-act="mixf" data-f="${f}" ${on(m.own && m.f.includes(f))}>${PLAN.FOCUS[f]}</button>`).join('')}</div><p class="s">Combos tout prêts</p><div class="chips">${COMBOS.map(c => `<button data-act="mixc" data-c="${c}">${comboName(c)}</button>`).join('')}</div>` + ok
+    : head('Qu’est-ce qui change ?') + `<div>${op('adapt', 'temps', 'J’ai moins de temps', 'Choisis ta durée, l’essentiel d’abord', 'data-v="temps"')}${op('mixplace', home ? 'salle' : 'maison', home ? 'Je suis à la salle' : 'Je suis à la maison', home ? 'Avec les machines et les charges' : 'Avec ton matériel')}${op('mixtired', 'fatigue', m.tired ? 'Je me sens mieux' : 'Je suis fatigué', m.tired ? 'On remet la séance complète' : 'Plus léger, moins de séries')}${op('adapt', 'douleur', 'J’ai mal quelque part', 'On évite la zone', 'data-v="mal"')}${op('mixother', 'changer', 'Propose autre chose', m.type === 'force' && !m.own ? 'Une autre zone' : 'D’autres exercices')}</div><button class="own" data-act="adapt" data-v="moi">Choisir mes muscles moi-même${pic('suivant')}</button>`;
+  sheet.innerHTML = `<div class="stack">${html}</div>`; if (!sheet.open) sheet.showModal(); sheet.dataset.v = view;
 }
 
 /* ——— Circuits Tabata ———
@@ -649,7 +737,7 @@ function vPlayer() {
   const setNo = timed && it.side ? Math.floor(r.k / 2) + 1 : r.k + 1, side = timed && it.side ? (r.k % 2 ? 'côté droit' : 'côté gauche') : '';
   const lap = it.round ? Math.floor(r.k / it.round) + 1 : 0, turnEnd = lap && r.k && !(r.k % it.round), names = i => i.round ? 'Ton circuit' : i.moves.map((m, n) => n ? EX[m].n.toLowerCase() : EX[m].n).join(' et ');
   const txt = lap ? `Tour ${lap} sur ${it.tours}, exercice ${r.k % it.round + 1} sur ${it.round}` : tab ? `Tour ${r.k + 1} sur ${n}` : [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
-  const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week) : null;
+  const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week, PLAN.SESSIONS[r.s].free?.tired) : null;
   const kg = r.kg ?? (prev ? prev.kg : ad ? ad.kg : 0), reps = it.reps && `${it.reps} répétitions${it.side ? ' par côté' : ''}`;
   const left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
   const kgLabel = e => /haltères/i.test(EX[e].eq) ? 'kg par haltère' : 'kg', chip = (t, c) => `<span class="state ${c}">${t}</span>`;
@@ -729,8 +817,17 @@ const ACT = {
   move: e => { const i = +e.i, j = i + Number(e.n); [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; save(); redraw(); },
   place: e => { S.at = e.p; save(); redraw(); },
   start: e => start(e.s, +e.w),
-  mixf: e => { const m = S.mix, on = m.f.includes(e.f); if (!on && m.f.length > 3) return toast('Quatre thèmes au plus. Enlève-en un d’abord.'); m.f = on ? m.f.filter(f => f !== e.f) : [...m.f, e.f]; m.v = 0; m.min = Math.max(m.min, PLAN.least(m.f.length)); save(); chips(); },
-  mixc: e => { S.mix.f = e.c.split(','); S.mix.v = 0; save(); chips(); },
+  type: e => { propose(e.t); go('libre'); },
+  adapt: e => vAdapt(e.v || ''),
+  adaptok: () => { if (!S.mix.f.length) return toast('Choisis au moins un thème.'); sheet.close(); draw(); scrollTo(0, 0); },
+  mixmin: e => { S.mix.min = +e.v; save(); vAdapt('temps'); redraw(); },
+  mixplace: () => { S.at = S.at === 'salle' ? 'maison' : 'salle'; save(); sheet.close(); redraw(); },
+  mixtired: () => { S.mix.tired = !S.mix.tired; S.mix.day = today(); save(); sheet.close(); redraw(); },
+  mixpain: e => { const m = S.mix, on = m.pain.includes(e.k); m.pain = on ? m.pain.filter(p => p !== e.k) : [...m.pain, e.k]; m.day = today(); if (!m.own && m.type) propose(m.type); else save(); vAdapt('mal'); redraw(); },
+  untag: e => { const m = S.mix; if (e.k === 'tired') m.tired = false; else m.pain = m.pain.filter(p => p !== e.k); if (!m.own && m.type) propose(m.type); else save(); redraw(); },
+  mixother: () => { const m = S.mix; if (m.own || !m.type) { m.v = (m.v + 1) % 12; save(); } else propose(m.type, m.alt + 1); sheet.close(); draw(); scrollTo(0, 0); },
+  mixf: e => { const m = S.mix; if (!m.own) { m.own = true; m.f = []; } const on = m.f.includes(e.f); if (!on && m.f.length > 3) return toast('Quatre thèmes au plus. Enlève-en un d’abord.'); m.f = on ? m.f.filter(f => f !== e.f) : [...m.f, e.f]; m.v = 0; m.min = Math.max(m.min, PLAN.least(m.f.length)); save(); vAdapt('moi'); },
+  mixc: e => { Object.assign(S.mix, { f: e.c.split(','), own: true, v: 0 }); save(); ACT.adaptok(); },
   mixset: e => { S.mix[e.k] = e.k === 'lvl' ? e.v : +e.v; save(); chips(); },
   circnew: () => { const c = { id: 'k' + Date.now().toString(36), n: 'Circuit ' + (S.circ.length + 1), moves: ['squat', 'jack', 'pompes'], sec: 25, rest: 15, tours: 4, pause: 60, warm: true, fin: S.mix.fin }; S.circ.push(c); save(); go('circuit-' + c.id); },
   circset: e => { const c = circ(e.c), [st, a, b] = { sec: [5, 10, 90], rest: [5, 5, 60], tours: [1, 1, 10], pause: [15, 15, 180] }[e.k]; c[e.k] = Math.min(b, Math.max(a, c[e.k] + st * e.n)); save(); redraw(); },
@@ -851,7 +948,7 @@ function draw() {
   const h = location.hash.slice(1), [a, b] = h.split('-');
   let tab = 'aujourdhui', html;
   if (h === 'entrainement' && (S.run || runEnd)) { html = vPlayer(); tab = ''; }
-  else if (h === 'entrainer' || h === 'libre') { html = h === 'libre' && mixInfo().id ? vMix() : vTrain(); tab = 'entrainer'; }
+  else if (h === 'entrainer' || h === 'libre') { html = h === 'libre' && S.mix.f.length ? vMix() : vTrain(); tab = 'entrainer'; }
   else if (h === 'circuits') { html = vCircs(); tab = 'entrainer'; }
   else if (a === 'circuit' && circ(b)) { html = vCirc(b); tab = 'entrainer'; }
   else if (a === 'choix' && circ(b) && +h.split('-')[2] >= 0 && +h.split('-')[2] <= Math.min(9, circ(b).moves.length)) { html = vPick(b, +h.split('-')[2]); tab = 'entrainer'; }
@@ -884,7 +981,7 @@ addEventListener('hashchange', () => {
   if (h === '#aujourdhui') viewWeek = 0; else if (h === '#programme') sel = null;
   if (h !== '#calendrier') { calMode = 'mois'; calAt = calDay = ''; adding = false; }
   if (h !== '#entrainement') { leaving = false; runEnd = null; }
-  document.body.classList.remove('calm'); draw(); scrollTo(0, 0); app.focus({ preventScroll: true });
+  if (sheet.open) sheet.close(); document.body.classList.remove('calm'); draw(); scrollTo(0, 0); app.focus({ preventScroll: true });
 });
 /* Une séance retrouvée au chargement attend en pause */
 if (S.run && S.run.ph !== 'work' && !S.run.left) S.run.left = Math.max(1, Math.min(S.run.total || 10, Math.ceil((S.run.end - Date.now()) / 1000)));
