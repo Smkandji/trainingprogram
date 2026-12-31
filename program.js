@@ -70,6 +70,8 @@ const PLAN = (() => {
   /* Dosage d’un exercice pour une semaine donnée. n : nombre de séries fixé par la séance au choix */
   function resolve(i, week) {
     const f = Math.floor((week - 1) / 4), d = (week - 1) % 4;
+    /* Circuit : on enchaîne tous les mouvements, on fait une pause, puis on recommence */
+    if (i.circ) { const c = i.circ, n = i.moves.length; return { ex: i.ex, moves: i.moves, bloc: 1, side: false, kind: 'tabata', round: n, tours: c.tours, pause: c.pause, sets: c.tours * n, sec: c.sec, rest: c.rest }; }
     if (i.moves) { const t = TABATA[i.lvl]; return { ex: i.ex, moves: i.moves, bloc: i.bloc, lvl: i.lvl, side: false, kind: 'tabata', sets: t.sets, sec: t.sec, rest: t.rest }; }
     if (!i.rule) return { ...i, side: !!i.side, kind: 'prep' };
     const r = RULES[i.rule], o = { ex: i.ex, side: !!i.side, kind: i.rule, fin: i.fin, sets: i.n || r.sets[f][d], rest: r.rest[f] };
@@ -77,11 +79,11 @@ const PLAN = (() => {
     return o;
   }
   /* Séance détaillée pour une semaine donnée (1 à 12) */
-  const build = (id, week) => SESSIONS[id].items.map(i => { const o = tune(id, i.ex, change(id, resolve(i, week))); return o.moves ? { ...o, rest: TABATA[o.lvl].rest } : o; });
+  const build = (id, week) => SESSIONS[id].items.map(i => { if (i.circ) return resolve(i, week); const o = tune(id, i.ex, change(id, resolve(i, week))); return o.moves ? { ...o, rest: TABATA[o.lvl].rest } : o; });
   /* Temps donné pour une série, en secondes : 3 s par répétition (le swing est plus vif), plus 4 s pour se placer ; le double si chaque côté travaille */
   const time = i => i.sec || Math.ceil((i.reps * (i.ex === 'swing' ? 2 : 3) + 4) / 5) * 5 * (i.side ? 2 : 1);
   /* Durée estimée en minutes : temps des séries, 40 s d’installation par exercice en salle, 15 s à la maison et dans le finisher */
-  const span = (at, L) => L.reduce((s, i) => s + (i.moves ? 60 : at === 'salle' && !i.fin ? 40 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.sets - 1) * i.rest, 0) / 60;
+  const span = (at, L) => L.reduce((s, i) => s + (i.moves ? 60 : at === 'salle' && !i.fin ? 40 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.round ? (i.sets - i.tours) * i.rest + (i.tours - 1) * i.pause : (i.sets - 1) * i.rest), 0) / 60;
   const mins = (id, L) => Math.round(span(SESSIONS[id].at, L));
   const minutes = (id, week) => mins(id, build(id, week));
   const finisher = (id, week) => mins(id, build(id, week).filter(i => i.fin));
@@ -123,10 +125,21 @@ const PLAN = (() => {
     return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n.at(-1) : n[0];
   }
   /* Temps minimum pour que chaque thème ait sa place */
+  /* Circuit au choix : T.lieu.mouvements.effort.repos.tours.pause.échauffement.finisher */
+  const circId = (c, at) => ['T', at, c.moves.join('+'), c.sec, c.rest, c.tours, c.pause, c.warm ? 1 : 0, c.fin ? 1 : 0].join('.');
+  function reviveCirc(id) {
+    const m = /^T\.(salle|maison)\.([a-z+]+)\.(\d{1,2})\.(\d{1,2})\.(\d{1,2})\.(\d{1,3})\.([01])\.([01])$/.exec(id); if (!m) return false;
+    const moves = m[2].split('+'), n = m.slice(3, 7).map(Number); if (moves.length < 2 || moves.length > 10 || moves.some(e => !Object.hasOwn(EX, e)) || new Set(moves).size !== moves.length || n[0] < 5 || n[2] < 1) return false;
+    const free = l => l.filter(e => !moves.includes(e)), F = (ex, rule, k) => ({ ex, rule, fin: 1, n: k, side: EX[ex].u ? 1 : 0 });
+    const warm = m[7] === '1' ? [T(free(['genoux', 'corde', 'marche'])[0], 60, 0, 2)] : [], end = m[8] === '1' ? [...free(['planche', 'deadbug', 'birddog']).slice(0, 2).map(e => F(e, 'fcore', 3)), F('hanche', 'fmob', 1), F('thorax', 'fmob', 1), F('enfant', 'fmob', 1)] : [];
+    SESSIONS[id] = { n: 'Circuit Tabata', at: m[1], p: 'endurance', free: { at: m[1], f: ['tabata'] }, items: [...warm, { ex: moves[0], moves, rule: 'tabata', bloc: 1, circ: { sec: n[0], rest: n[1], tours: n[2], pause: n[3] } }, ...end] };
+    return true;
+  }
   const least = n => n > 3 ? 45 : n > 2 ? 30 : 20;
   /* Recrée une séance au choix à partir de son identifiant ; faux si l’identifiant n’a pas de sens */
   function revive(id) {
     if (typeof id !== 'string') return false; if (Object.hasOwn(SESSIONS, id)) return true;
+    if (id[0] === 'T') return reviveCirc(id);
     const m = /^L\.(salle|maison)\.([a-z+]+)\.(20|30|45|60)\.([01])\.(facile|moyen|difficile)\.(\d{1,2})$/.exec(id); if (!m) return false;
     const at = m[1], F = m[2].split('+'), min = +m[3], fin = m[4] === '1', lvl = m[5], v = +m[6];
     if (F.length > 4 || min < least(F.length) || F.some(f => !Object.hasOwn(FOCUS, f)) || new Set(F).size !== F.length) return false;
@@ -169,6 +182,6 @@ const PLAN = (() => {
     SESSIONS[id] = { n: F.length === 1 && F[0] === 'tabata' ? 'Tabata ' + TABATA[lvl].n.toLowerCase() : freeName(F), at, p: 'force', free: { at, f: F, min, fin, lvl, v }, items: [...warm, ...main, ...end] };
     return true;
   }
-  return { PHASES, SESSIONS, WEEKS, FOCUS, TABATA, freeId, revive, least, build, minutes, finisher, time, use };
+  return { PHASES, SESSIONS, WEEKS, FOCUS, TABATA, freeId, circId, revive, least, build, minutes, finisher, time, use };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

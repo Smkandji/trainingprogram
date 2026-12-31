@@ -26,7 +26,7 @@ section{padding-top:32px}
 .brand{font-size:21px;font-weight:850;font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em}
 .pill{display:inline-flex;align-items:center;gap:7px;background:var(--up);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:550;min-height:34px}
 .card{background:var(--card);border-radius:24px;padding:20px}
-.card .btn,.card button:not(.go){background:var(--up)}
+.card .btn:not(.go),.card button:not(.go){background:var(--up)}
 /* illustrations */
 svg.ico,.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .figbox{display:block;width:100%;padding:0;background:none;border-radius:0;min-height:0;position:relative}
@@ -208,3 +208,8 @@ nav a.due::after{content:"";position:absolute;top:9px;left:calc(50% + 12px);widt
 main:focus-visible{outline:0}.day{align-content:start}main:has(.today){padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 /* petit écran : le personnage passe à côté du titre */
 @media (max-height:720px){.today{gap:10px}.today .top{padding-top:calc(10px + env(safe-area-inset-top,0px))}.today .day .rings{max-width:36px}.today .hero{position:relative}.today .hero .figbox{position:absolute;right:10px;top:8px;width:112px;height:96px}.today .hero .figbox~h1,.today .hero .figbox~.s{padding-right:104px}.today .hero .figbox~h1{min-height:56px;font-size:clamp(22px,6.6vw,34px)}.today .dots{display:none}}
+
+/* circuits */
+.item.circ{grid-template-columns:20px minmax(0,1fr) auto}.item.circ>a:nth-child(2){display:grid;grid-template-columns:74px minmax(0,1fr);gap:14px;align-items:center;text-decoration:none;color:var(--ink)}.item.circ>i{font-style:normal;font-weight:800;font-size:17px;color:var(--soft);text-align:center}
+.stick{position:sticky;bottom:calc(67px + env(safe-area-inset-bottom,0px));padding:18px 0 12px;margin-top:8px;background:linear-gradient(#0000,var(--bg) 26%)}.gear .pill{min-height:40px;font-size:15px;padding-inline:16px}.three button:disabled{opacity:.35}
+.check .s{display:block}

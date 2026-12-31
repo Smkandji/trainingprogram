@@ -42,7 +42,7 @@ const byDay = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
 /* Reconstruit un état propre : sert au chargement et à l’import */
 function clean(o) {
   o = o && typeof o === 'object' ? o : {};
-  const out = { sound: o.sound !== false, health: o.health === true, at: o.at === 'maison' ? 'maison' : 'salle', name: typeof o.name === 'string' ? o.name.trim().slice(0, 24) : '', msg: num(o.msg), subs: {}, doses: {}, order: PLAN.WEEKS[6].slice(), mix: null, ch: [], w: 1, ok: [], logs: [], goals: {}, run: null };
+  const out = { sound: o.sound !== false, health: o.health === true, at: o.at === 'maison' ? 'maison' : 'salle', name: typeof o.name === 'string' ? o.name.trim().slice(0, 24) : '', msg: num(o.msg), subs: {}, doses: {}, order: PLAN.WEEKS[6].slice(), mix: null, ch: [], circ: [], w: 1, ok: [], logs: [], goals: {}, run: null };
   /* « week » : ancien format à jours fixes */
   const list = [...new Set((Array.isArray(o.order) ? o.order : Array.isArray(o.week) ? o.week : []).filter(s => PLAN.SESSIONS[s] && !PLAN.SESSIONS[s].sub))];
   if (list.length) out.order = list;
@@ -51,6 +51,8 @@ function clean(o) {
   const m = o.mix || {}, mf = (Array.isArray(m.f) ? m.f : []).filter(f => Object.hasOwn(PLAN.FOCUS, f)).slice(0, 4);
   out.mix = { f: mf, min: Math.max([20, 30, 45, 60].includes(m.min) ? m.min : 45, PLAN.least(mf.length)), fin: m.fin !== false, lvl: Object.hasOwn(PLAN.TABATA, m.lvl) ? m.lvl : 'moyen', v: Math.min(99, num(m.v)) };
   out.ch = (Array.isArray(o.ch) ? o.ch : []).filter(c => c && /^c[a-z0-9]+$/.test(c.id) && EX[c.ex] && isDate(c.from) && num(c.goal) && num(c.days)).map(c => ({ id: c.id, ex: c.ex, goal: num(c.goal, 2000), days: num(c.days, 365), from: c.from, time: /^\d\d:\d\d$/.test(c.time) ? c.time : '18:00', log: Object.fromEntries(Object.entries(c.log || {}).filter(([d]) => isDate(d)).map(([d, n]) => [d, num(n, 5000)])) }));
+  const lim = (v, a, b) => Math.min(b, Math.max(a, Math.round(num(v))));
+  out.circ = (Array.isArray(o.circ) ? o.circ : [{ id: 'k1', n: 'Mon circuit', moves: ['corde', 'burpee', 'swing', 'jack', 'climber'], sec: 25, rest: 10, tours: 5, pause: 60, warm: true, fin: out.mix.fin }]).filter(c => c && /^k[a-z0-9]+$/.test(c.id) && Array.isArray(c.moves)).map(c => ({ id: c.id, n: String(c.n || 'Circuit').slice(0, 30), moves: [...new Set(c.moves.filter(e => typeof e === 'string' && Object.hasOwn(EX, e)))].slice(0, 10), sec: lim(c.sec, 10, 90), rest: lim(c.rest, 5, 60), tours: lim(c.tours, 1, 10), pause: lim(c.pause, 15, 180), warm: c.warm !== false, fin: c.fin !== false })).filter(c => c.moves.length > 1);
   if (Array.isArray(o.logs)) out.logs = o.logs.filter(l => l && isDate(l.d) && PLAN.SESSIONS[l.s]).map(l => {
     const ex = {};
     for (const id in l.ex || {}) if (EX[id] && Array.isArray(l.ex[id])) ex[id] = l.ex[id].map(s => ({ kg: num(s.kg), r: num(s.r), t: num(s.t), s: num(s.s) }));
@@ -252,10 +254,11 @@ function vCalendar() {
 const doseLine = i => [dose(i) + (i.sec ? '' : i.sets > 1 ? '' : ' répétitions'), i.side ? 'par côté' : '', i.sets > 1 ? 'repos ' + clock(i.rest) : ''].filter(Boolean).join(', ');
 function itemsList(id, w) {
   const L = PLAN.build(id, w), hot = L.filter(i => i.moves), group = (t, p, l) => l.length ? `<div class="stack"><div><h3>${t}</h3>${p ? `<p class="s">${p}</p>` : ''}</div>${l.map(i => itemRow(id, i)).join('')}</div>` : '';
-  return `<div class="stack" style="gap:28px">${group('Échauffement', '', L.filter(i => i.kind === 'prep'))}${group('Travail', '', L.filter(i => i.kind !== 'prep' && !i.fin && !i.moves && !['fcore', 'mob'].includes(i.kind)))}${group('Tabata', hot.length ? PLAN.TABATA[hot[0].lvl].t : '', hot)}${group('Abdos et mobilité', '', L.filter(i => !i.fin && ['fcore', 'mob'].includes(i.kind)))}${group(`Finisher, ${PLAN.finisher(id, w)} min`, 'Abdos, gainage et mobilité pour finir, sans matériel.', L.filter(i => i.fin))}</div>`;
+  return `<div class="stack" style="gap:28px">${group('Échauffement', '', L.filter(i => i.kind === 'prep'))}${group('Travail', '', L.filter(i => i.kind !== 'prep' && !i.fin && !i.moves && !['fcore', 'mob'].includes(i.kind)))}${group('Tabata', hot.length && hot[0].lvl ? PLAN.TABATA[hot[0].lvl].t : '', hot)}${group('Abdos et mobilité', '', L.filter(i => !i.fin && ['fcore', 'mob'].includes(i.kind)))}${group(`Finisher, ${PLAN.finisher(id, w)} min`, 'Abdos, gainage et mobilité pour finir, sans matériel.', L.filter(i => i.fin))}</div>`;
 }
 function itemRow(id, i) {
   const x = EX[i.ex], f = i.from || i.ex;
+  if (i.round) return `<p class="s">${i.tours} tours : ${i.sec} s d’effort, ${i.rest} s de repos, ${clock(i.pause)} entre les tours.</p>${i.moves.map(m => `<div class="item"><a href="#exo-${m}">${thumb(EX[m])}<span><b>${EX[m].n}</b>${EX[m].eq === EX[m].n ? '' : `<span class="dose">${EX[m].eq}</span>`}</span></a></div>`).join('')}`;
   if (i.moves) return `<div class="item"><span class="duo">${i.moves.map(m => `<a href="#exo-${m}" aria-label="${EX[m].n}">${thumb(EX[m])}</a>`).join('')}<span><b>${i.moves.map((m, n) => n ? EX[m].n.toLowerCase() : EX[m].n).join(' et ')}</b><span class="dose">${i.sets} tours : ${i.sec} s d’effort, ${i.rest} s de repos</span></span></span><a class="btn round" href="#changer-${id}-${i.ex}" aria-label="Ajuster ce bloc">${pic('reglages')}</a></div>`;
   return `<div class="item"><a href="#exo-${i.ex}">${thumb(x)}<span><b>${x.n}</b><span class="dose">${doseLine(i)}</span>${i.plan ? `<span class="s">prévu : ${dose({ ...i, ...i.plan })}</span>` : ''}${i.from ? `<span class="s">à la place de : ${EX[f].n}</span>` : ''}</span></a><a class="btn round" href="#changer-${id}-${f}" aria-label="Ajuster ou remplacer ${x.n}">${pic('reglages')}</a></div>`;
 }
@@ -312,7 +315,7 @@ function vToday() {
 const mixId = () => PLAN.freeId({ ...S.mix, at: S.at });
 /* Dernier Tabata : on propose le niveau d’après ou d’avant selon le ressenti */
 function tabHint() {
-  const K = Object.keys(PLAN.TABATA), l = S.logs.filter(l => PLAN.SESSIONS[l.s].free?.f.includes('tabata') && l.feel).at(-1); if (!l) return '';
+  const K = Object.keys(PLAN.TABATA), l = S.logs.filter(l => PLAN.SESSIONS[l.s].free?.lvl && PLAN.SESSIONS[l.s].free.f.includes('tabata') && l.feel).at(-1); if (!l) return '';
   const i = K.indexOf(PLAN.SESSIONS[l.s].free.lvl), to = l.feel === 'facile' ? K[i + 1] : l.feel === 'dur' ? K[i - 1] : '';
   return to ? ` Le dernier t’a paru ${l.feel === 'dur' ? 'trop dur' : 'facile'} : essaie ${PLAN.TABATA[to].n.toLowerCase()}.` : '';
 }
@@ -322,20 +325,54 @@ const comboName = c => c.map((f, i) => i ? PLAN.FOCUS[f].toLowerCase().replace('
 /* S’entraîner : « j’ai envie de quoi ? ». Tout ce qui se lance part d’ici. */
 function vTrain() {
   const { m, id, mins, fin, need } = mixInfo(), on = v => `aria-pressed="${v}"`, chip = f => `<button data-act="mixf" data-f="${f}" ${on(m.f.includes(f))}>${PLAN.FOCUS[f]}</button>`, T = PLAN.TABATA[m.lvl], A = active();
-  const level = m.f.includes('tabata') ? `<div class="stack"><h3>Niveau du Tabata</h3><div class="three">${Object.entries(PLAN.TABATA).map(([k, t]) => `<button data-act="mixset" data-k="lvl" data-v="${k}" ${on(m.lvl === k)}>${t.n}</button>`).join('')}</div><p class="s">${T.sec} s d’effort, ${T.rest} s de repos, ${T.sets} tours.${tabHint()}</p></div>` : '';
+  const level = m.f.includes('tabata') ? `<div class="stack"><h3>Niveau du Tabata</h3><div class="three">${Object.entries(PLAN.TABATA).map(([k, t]) => `<button data-act="mixset" data-k="lvl" data-v="${k}" ${on(m.lvl === k)}>${t.n}</button>`).join('')}</div><p class="s">${T.sec} s d’effort, ${T.rest} s de repos, ${T.sets} tours.${tabHint()}</p>${link('circuits', '', 'Choisir moi-même les exercices', 'Mes circuits : effort, repos, tours et pause', 'slim')}</div>` : '';
   const tune = tuning ? `<div class="stack">${where()}<div class="four">${[20, 30, 45, 60].map(n => `<button data-act="mixset" data-k="min" data-v="${n}" ${on(m.min === n)} ${n < need ? 'disabled' : ''}>${n} min</button>`).join('')}</div>${need > 20 ? `<p class="s">Avec ${m.f.length} thèmes, compte au moins ${need} min.</p>` : ''}
     <label class="row check"><input type="checkbox" id="mixfin" ${m.fin ? 'checked' : ''}><span>Finir par le finisher<span class="s">Abdos, gainage et mobilité</span></span></label>${mins < m.min - 7 ? `<p class="s">${m.f.includes('tabata') ? 'Le Tabata est intense : plus long, il perd son effet.' : 'Au-delà, tu fatiguerais toujours les mêmes muscles.'} Ajoute un thème pour une séance plus longue.</p>` : ''}</div>` : '';
   return `<div class="wrap"><section><h1>S’entraîner</h1></section>
   <section class="stack" style="padding-top:20px"><h2>Envie de quoi ?</h2><div class="pick">${['force', 'cardio', 'tabata', 'mobilite', 'pectoraux', 'dos', 'epaules', 'biceps', 'triceps', 'jambes', 'fessiers', 'abdos'].map(chip).join('')}</div>
   ${id ? `${level}<div class="card stack mixcard"><div class="row between" style="flex-wrap:nowrap"><span><b class="mixname">${PLAN.SESSIONS[id].n}</b><span class="s">${m.f.length ? (S.at === 'salle' ? 'Salle' : 'Maison') : ''}, ${mins} min, ${fin ? 'avec' : 'sans'} finisher</span></span><button data-act="tuneopen" aria-expanded="${tuning}">${tuning ? 'Fermer' : 'Régler'}</button></div>${tune}<a class="btn go" href="#libre">Voir ma séance</a></div>`
     : `<p class="s">Choisis un ou plusieurs thèmes, quatre au plus. Ou un combo tout prêt :</p><div class="chips">${COMBOS.map(c => `<button data-act="mixc" data-c="${c}">${comboName(c)}</button>`).join('')}</div>`}</section>
-  <section class="stack"><h2>Aussi</h2>${link('programme', 'presse', 'Mon programme', `Semaine ${S.w} sur 12, ${plural(S.ok.length, 'séance')} sur ${S.order.length}`)}${link(S.ch.length ? 'defis' : 'defi', 'burpee', 'Défis', A.length ? `${A.length} en cours, jour ${chStat(A[0]).day} sur ${A[0].days}` : 'Un petit objectif chaque jour')}${link('exercices', 'corde', 'Tous les exercices', `${Object.keys(EX).length - 1} mouvements expliqués`)}</section></div>`;
+  <section class="stack"><h2>Aussi</h2>${link('circuits', 'swing', 'Circuits Tabata', S.circ.length === 1 ? `${esc(S.circ[0].n)}, ${circLine(S.circ[0])}` : `${S.circ.length} circuits enregistrés`)}${link('programme', 'presse', 'Mon programme', `Semaine ${S.w} sur 12, ${plural(S.ok.length, 'séance')} sur ${S.order.length}`)}${link(S.ch.length ? 'defis' : 'defi', 'burpee', 'Défis', A.length ? `${A.length} en cours, jour ${chStat(A[0]).day} sur ${A[0].days}` : 'Un petit objectif chaque jour')}${link('exercices', 'corde', 'Tous les exercices', `${Object.keys(EX).length - 1} mouvements expliqués`)}</section></div>`;
 }
 function vMix() {
   const { m, id, mins, fin } = mixInfo(), L = PLAN.build(id, S.w);
   return `<div class="hero page"><div class="wrap">${backBtn}<button class="figbox" data-fig="${(L.find(i => i.kind !== 'prep') || L[0]).ex}" aria-label="Mettre l’animation en pause ou la relancer"></button><h1>${PLAN.SESSIONS[id].n}</h1><p class="infos">${lieu(PLAN.SESSIONS[id])}<span>${pic('temps')}${mins} min${fin ? `, dont ${fin} de finisher` : ''}</span></p>
   <div class="stack">${S.run ? '<a class="btn go" href="#entrainement">Reprendre la séance en cours</a>' : `<button class="go" data-act="start" data-s="${id}" data-w="${S.w}">Commencer</button>`}<button data-act="mixset" data-k="v" data-v="${(m.v + 1) % 12}">${pic('changer')}Proposer d’autres exercices</button></div></div></div>
-  <div class="wrap"><section>${itemsList(id, S.w)}</section></div>`;
+  <div class="wrap">${m.f.includes('tabata') ? `<section>${gearCard(L.flatMap(i => i.moves || []))}</section>` : ''}<section>${itemsList(id, S.w)}</section></div>`;
+}
+
+/* ——— Circuits Tabata ———
+   Ce qu’il faut sortir avant de commencer : dans un circuit, on n’a que quelques secondes pour changer d’exercice */
+function gear(ids) {
+  const g = new Set(), any = ids.some(id => /^Kettlebell/.test(EX[id].eq));
+  for (const id of ids) { const x = EX[id], e = x.eq; if (/^(Sans matériel|Mur|Dehors)/.test(e)) continue; if (/^(Salle|Machine|Poulie|Banc)/.test(e)) { g.add(/^Banc/.test(e) ? e.replace('Banc, h', 'Banc et h') : x.n); continue; } if (/ou kettlebell/i.test(e)) { g.add(any ? 'Kettlebell' : e); continue; } for (const p of e.split(', ')) g.add(/^Kettlebell/.test(p) ? 'Kettlebell' : /chaise/i.test(p) ? 'Chaise stable' : p); }
+  return [...g];
+}
+const gearCard = ids => { const g = gear(ids); return `<div class="card stack gear"><h2>${g.length ? 'À sortir avant de commencer' : 'Rien à préparer'}</h2>${g.length ? `<div class="pick">${g.map(n => `<span class="pill">${n}</span>`).join('')}</div>` : '<p class="s">Tout se fait au poids du corps.</p>'}</div>`; };
+const CLV = { facile: ['Facile', 20, 20, 3, 90], moyen: ['Moyen', 25, 15, 4, 60], difficile: ['Difficile', 30, 10, 5, 60] };
+const circ = id => S.circ.find(c => c.id === id);
+const circSid = c => { const id = PLAN.circId(c, S.at); PLAN.revive(id); return id; };
+const circLine = c => `${c.moves.length} exercices, ${PLAN.minutes(circSid(c), S.w)} min`;
+function vCircs() {
+  return `<div class="wrap"><section>${backBtn}<h1 style="margin-top:16px">Circuits Tabata</h1><p class="s" style="margin-top:8px">Tu choisis les exercices, tu les enchaînes, puis tu recommences.</p></section><section class="stack" style="padding-top:20px">${S.circ.map(c => link('circuit-' + c.id, c.moves[0], esc(c.n), circLine(c))).join('')}<button data-act="circnew">Nouveau circuit</button></section></div>`;
+}
+function vCirc(id) {
+  const c = circ(id), sid = circSid(c), fin = PLAN.finisher(sid, S.w), on = v => `aria-pressed="${v}"`;
+  const step = (k, label, val, low, high) => `<div class="step"><button data-act="circset" data-c="${id}" data-k="${k}" data-n="-1" aria-label="Moins, ${label}" ${low ? 'disabled' : ''}>−</button><div><span class="s">${label}</span><b>${val}</b></div><button data-act="circset" data-c="${id}" data-k="${k}" data-n="1" aria-label="Plus, ${label}" ${high ? 'disabled' : ''}>+</button></div>`;
+  const tune = tuning ? `<div class="stack tune"><div class="three">${Object.entries(CLV).map(([k, [n, ...v]]) => `<button data-act="circlvl" data-c="${id}" data-k="${k}" ${on([c.sec, c.rest, c.tours, c.pause].join() === v.join())}>${n}</button>`).join('')}</div>${step('sec', 'Effort', clock(c.sec), c.sec <= 10, c.sec >= 90)}${step('rest', 'Repos entre les exercices', clock(c.rest), c.rest <= 5, c.rest >= 60)}${step('tours', 'Tours', c.tours, c.tours <= 1, c.tours >= 10)}${step('pause', 'Pause entre les tours', clock(c.pause), c.pause <= 15, c.pause >= 180)}
+    <label class="row check"><input type="checkbox" data-circ="${id}" data-k="warm" ${c.warm ? 'checked' : ''}><span>Échauffement<span class="s">2 minutes, en douceur</span></span></label><label class="row check"><input type="checkbox" data-circ="${id}" data-k="fin" ${c.fin ? 'checked' : ''}><span>Finir par le finisher<span class="s">Abdos, gainage et mobilité</span></span></label>${where()}
+    <label class="f">Nom du circuit<input data-circ="${id}" data-k="n" maxlength="30" value="${esc(c.n)}"></label>${S.circ.length > 1 ? `<button data-act="circdel" data-c="${id}">Supprimer ce circuit</button>` : ''}</div>` : '';
+  return `<div class="wrap"><section>${backBtn}<h1 style="margin-top:16px">${esc(c.n)}</h1><p class="infos" style="margin-bottom:0"><span>${pic('temps')}${PLAN.minutes(sid, S.w)} min${fin ? `, dont ${fin} de finisher` : ''}</span></p></section>
+  <section class="stack" style="padding-top:18px"><div class="card stack"><div class="row between" style="flex-wrap:nowrap"><span><b class="lead">${plural(c.tours, 'tour')} de ${c.moves.length} exercices</b><span class="s" style="display:block">${c.sec} s d’effort, ${c.rest} s de repos, ${clock(c.pause)} entre les tours</span></span><button data-act="tuneopen" aria-expanded="${tuning}">${tuning ? 'Fermer' : 'Régler'}</button></div>${tune}</div>${gearCard(c.moves)}</section>
+  <section class="stack"><h2>Les exercices, dans l’ordre</h2>${c.moves.map((m, i) => `<div class="item circ"><i>${i + 1}</i><a href="#exo-${m}">${thumb(EX[m])}<span><b>${EX[m].n}</b>${EX[m].eq === EX[m].n ? '' : `<span class="s">${EX[m].eq}</span>`}</span></a><a class="btn round" href="#choix-${id}-${i}" aria-label="Remplacer ou déplacer ${EX[m].n}">${pic('changer')}</a></div>`).join('')}${c.moves.length < 10 ? `<a class="btn" href="#choix-${id}-${c.moves.length}">Ajouter un exercice</a>` : ''}</section>
+  <div class="stick">${S.run ? '<a class="btn go" href="#entrainement">Reprendre la séance en cours</a>' : `<button class="go" data-act="start" data-s="${sid}" data-w="${S.w}">Tout est prêt</button>`}</div></div>`;
+}
+/* Mouvements qui tiennent dans un circuit : pas de machine à régler, pas de changement de côté */
+const CGROUP = [['Cardio', x => x.g[0] === 'souffle'], ['Bas du corps', x => ['cuisses', 'ischios', 'fessiers', 'mollets'].includes(x.g[0])], ['Haut du corps', x => ['pectoraux', 'dos', 'epaules', 'biceps', 'triceps'].includes(x.g[0])], ['Abdos', x => x.g[0] === 'abdos']];
+function vPick(id, i) {
+  const c = circ(id), cur = c.moves[i], all = Object.values(EX).filter(x => x.id !== 'marche' && !x.u && x.p !== 'mobilite' && !/^(Machine|Poulie|Banc)/.test(x.eq) && (x.id === cur || !c.moves.includes(x.id)));
+  return `<div class="wrap"><section>${backBtn}<h1 style="margin-top:16px">${cur ? 'Exercice ' + (i + 1) : 'Ajouter'}</h1><p class="s" style="margin-top:8px">${cur ? EX[cur].n + '. Touche un autre exercice pour le remplacer.' : 'Touche un exercice pour l’ajouter à la fin du circuit.'}</p>${cur ? `<div class="three" style="margin-top:14px"><button data-act="circmove" data-c="${id}" data-i="${i}" data-n="-1" ${i ? '' : 'disabled'}>Plus tôt</button><button data-act="circmove" data-c="${id}" data-i="${i}" data-n="1" ${i < c.moves.length - 1 ? '' : 'disabled'}>Plus tard</button><button data-act="circout" data-c="${id}" data-i="${i}" ${c.moves.length > 2 ? '' : 'disabled'}>Retirer</button></div>` : ''}</section>
+  ${CGROUP.map(([n, f]) => { const l = all.filter(f); return l.length ? `<section class="stack"><h2>${n}</h2>${l.map(x => `<button class="opt" data-act="circpick" data-c="${id}" data-i="${i}" data-x="${x.id}" aria-pressed="${x.id === cur}">${thumb(x)}<span><b>${x.n}</b><span class="s">${x.eq}</span></span></button>`).join('')}</section>` : ''; }).join('')}</div>`;
 }
 
 /* ——— Défis : un objectif par jour, pendant des jours ——— */
@@ -584,11 +621,12 @@ function count(ph, sec) { Object.assign(S.run, { ph, end: Date.now() + sec * 100
 function next(skip) {
   const r = S.run, L = items(), it = L[r.i];
   r.done = skip ? '' : exAt(it, r.k); r.k++;
-  if (skip || r.k >= units(it)) { r.i++; r.k = 0; }
+  if (skip && !it.round || r.k >= units(it)) { r.i++; r.k = 0; }
   if (r.i >= L.length) return finish();
   if (!r.k) r.kg = null;
   const same = r.k > 0, nx = L[r.i];
   if (skip) r.ph = 'work';
+  else if (same && it.round) count('rest', r.k % it.round ? it.rest : it.pause);
   else if (same) count('rest', it.sec && it.side && r.k % 2 ? 8 : Math.max(8, it.rest));
   else count('rest', it.moves && L[r.i].moves ? 60 : it.kind === 'prep' ? 12 : it.fin ? 15 : Math.max(20, Math.min(60, it.rest)));
   if (skip && !waits(nx, r)) count('rest', 10);
@@ -609,7 +647,8 @@ function vPlayer() {
   const r = S.run, L = items(), it = L[r.i], me = exAt(it, r.k), x = EX[me], n = units(it), tab = !!it.moves, rest = r.ph === 'rest', timed = !!it.sec;
   if (leaving) return `<div class="player" style="grid-template-rows:1fr"><div class="stack" style="align-content:center"><h1>Tu t’arrêtes là ?</h1><p>Tu peux fermer l’app et reprendre plus tard au même endroit.</p><button class="go" data-act="stay">Continuer la séance</button><button data-act="later">Reprendre plus tard</button><button data-act="endnow">Enregistrer et terminer</button><button data-act="drop">Abandonner sans enregistrer</button></div></div>`;
   const setNo = timed && it.side ? Math.floor(r.k / 2) + 1 : r.k + 1, side = timed && it.side ? (r.k % 2 ? 'côté droit' : 'côté gauche') : '';
-  const txt = tab ? `Tour ${r.k + 1} sur ${n}` : [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
+  const lap = it.round ? Math.floor(r.k / it.round) + 1 : 0, turnEnd = lap && r.k && !(r.k % it.round), names = i => i.round ? 'Ton circuit' : i.moves.map((m, n) => n ? EX[m].n.toLowerCase() : EX[m].n).join(' et ');
+  const txt = lap ? `Tour ${lap} sur ${it.tours}, exercice ${r.k % it.round + 1} sur ${it.round}` : tab ? `Tour ${r.k + 1} sur ${n}` : [it.sets > 1 ? `Série ${setNo} sur ${it.sets}` : '', side].filter(Boolean).join(', ') || x.m, sub = txt.charAt(0).toUpperCase() + txt.slice(1);
   const showKg = x.w && PLAN.SESSIONS[r.s].at === 'salle', prev = (r.log[it.ex] || []).at(-1), ad = showKg ? advise(it.ex, r.week) : null;
   const kg = r.kg ?? (prev ? prev.kg : ad ? ad.kg : 0), reps = it.reps && `${it.reps} répétitions${it.side ? ' par côté' : ''}`;
   const left = r.left || Math.max(0, Math.ceil((r.end - Date.now()) / 1000));
@@ -617,21 +656,23 @@ function vPlayer() {
   const big = `<div class="big" id="count" role="timer">${tick(left)}</div>`, title = `<h1>${x.n}</h1>`;
   const pause = `<button data-act="pause">${r.left ? 'Relancer' : 'Pause'}</button>`, row = (a, b) => `<div class="row between" style="flex-wrap:nowrap">${a}<div class="side">${b}</div></div>`;
   let body, fig = me;
-  const laps = tab ? `<div class="laps" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < r.k ? 'on' : i === r.k ? 'now' : ''}"></i>`).join('')}</div>` : '';
-  if (tab && r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">Bloc ${it.bloc} sur ${L.filter(i => i.moves).length}</span><h1>${it.moves.map((m, i) => i ? EX[m].n.toLowerCase() : EX[m].n).join(' et ')}</h1></div><p><b>${n} tours : ${it.sec} s d’effort, ${it.rest} s de repos.</b> ${it.moves.length > 1 ? 'Tu alternes les deux mouvements.' : ''} Une fois lancé, tout s’enchaîne tout seul.</p><button class="go" data-act="gotimer">Démarrer le bloc</button>`;
-  else if (tab && (!rest || r.k && !r.ready)) body = `<div>${rest ? chip(r.left ? 'En pause' : 'Souffle', 'off') : chip(r.left ? 'En pause' : 'À fond', r.left ? 'off' : 'on')}<span class="s lead">${rest ? `Ensuite, tour ${r.k + 1} sur ${n}` : txt}</span>${title}</div>${row(big, pause)}${laps}<button class="go" data-act="${rest ? 'skiprest' : 'endtimer'}">${rest ? 'Reprendre maintenant' : 'Tour terminé'}</button>`;
+  const laps = tab ? `<div class="laps" aria-hidden="true">${Array.from({ length: it.round || n }, (_, i) => { const k = it.round ? r.k % it.round : r.k; return `<i class="${i < k ? 'on' : i === k ? 'now' : ''}"></i>`; }).join('')}</div>` : '';
+  if (lap && r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">${r.k ? txt : `${it.tours} tours de ${it.round} exercices`}</span><h1>${r.k ? x.n : 'Ton circuit'}</h1></div>${r.k ? '' : `<p class="s">${it.moves.map(m => EX[m].n).join(', ')}.</p>${gear(it.moves).length ? `<p><b>À portée de main :</b> ${gear(it.moves).join(', ').toLowerCase()}.</p>` : ''}`}<p>${it.sec} s d’effort, ${it.rest} s de repos. Tout s’enchaîne tout seul.</p><button class="go" data-act="gotimer">${r.k ? 'Reprendre ici' : 'Démarrer le circuit'}</button>`;
+  else if (turnEnd && rest && !r.ready) { fig = 'repos'; body = `<div>${chip(r.left ? 'En pause' : 'Pause', 'off')}<span class="s lead">Tour ${lap - 1} sur ${it.tours} terminé</span></div>${row(big, '<button data-act="more">+ 15 s</button>' + pause)}<div class="next"><span class="pose">${Fig.still(x)}</span><p><span class="s">Ensuite, tour ${lap}</span><br><b>${x.n}</b></p></div><button class="go" data-act="skiprest">Reprendre maintenant</button>`; }
+  else if (tab && r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">Bloc ${it.bloc} sur ${L.filter(i => i.moves).length}</span><h1>${it.moves.map((m, i) => i ? EX[m].n.toLowerCase() : EX[m].n).join(' et ')}</h1></div><p><b>${n} tours : ${it.sec} s d’effort, ${it.rest} s de repos.</b> ${it.moves.length > 1 ? 'Tu alternes les deux mouvements.' : ''} Une fois lancé, tout s’enchaîne tout seul.</p><button class="go" data-act="gotimer">Démarrer le bloc</button>`;
+  else if (tab && (!rest || r.k && !r.ready)) body = `<div>${rest ? chip(r.left ? 'En pause' : 'Souffle', 'off') : chip(r.left ? 'En pause' : 'À fond', r.left ? 'off' : 'on')}<span class="s lead">${rest ? (lap ? `Ensuite, exercice ${r.k % it.round + 1} sur ${it.round}` : `Ensuite, tour ${r.k + 1} sur ${n}`) : txt}</span>${title}</div>${row(big, pause)}${laps}<button class="go" data-act="${rest ? 'skiprest' : 'endtimer'}">${rest ? 'Reprendre maintenant' : lap ? 'Exercice terminé' : 'Tour terminé'}</button>`;
   else
   if (r.ph === 'work') body = `<div>${chip('Prêt ?', '')}<span class="s lead">${sub}</span>${title}</div>${ad ? `<p class="s">${ad.txt}</p>` : ''}${timed ? `<div class="big">${clock(it.sec)}</div>` : `<p><b>${reps}</b> en ${clock(PLAN.time(it))} environ.</p>${showKg ? `<div class="steps">${stepper('kg', kgLabel(it.ex), kg, x.w)}</div>` : ''}`}<button class="go" data-act="gotimer">Démarrer</button>`;
   else if (rest && r.ready) body = `<div>${chip('Prépare-toi', '')}<span class="s lead">${sub}</span>${title}</div>${row(big, pause)}<button class="go" data-act="skiprest">Lancer maintenant</button>`;
   else if (rest) {
     fig = 'repos';
     const d = r.done, l = d && (r.log[d] || []).at(-1), wait = waits(it, r);
-    body = `<div>${chip(r.left ? 'Repos en pause' : 'Repos', 'off')}<p class="s lead">Ne fais rien, récupère. ${wait ? 'Tu lanceras l’exercice suivant toi-même.' : 'La suite démarre toute seule.'}</p></div>${row(big, '<button data-act="more">+ 15 s</button>' + pause)}<div class="next"><span class="pose">${Fig.still(x)}</span><p><span class="s">Ensuite</span><br><b>${tab ? it.moves.map((m, i) => i ? EX[m].n.toLowerCase() : EX[m].n).join(' et ') : x.n}</b><br><span class="s">${tab ? `Bloc Tabata, ${n} tours` : [it.sets > 1 || side ? txt : '', timed ? clock(it.sec) : reps].filter(Boolean).join(' · ')}</span></p></div>${l && l.r ? `<details class="fix"><summary>Corriger la série faite : ${doneTxt(l)}</summary><div class="steps" style="padding-block:8px">${EX[d].w && PLAN.SESSIONS[r.s].at === 'salle' ? stepper('kg', kgLabel(d), l.kg, EX[d].w) : ''}${stepper('reps', 'répétitions faites', l.r, 1)}</div></details>` : ''}<button class="go" data-act="skiprest">${wait ? 'Je suis prêt' : 'Reprendre maintenant'}</button>`;
+    body = `<div>${chip(r.left ? 'Repos en pause' : 'Repos', 'off')}<p class="s lead">Ne fais rien, récupère. ${wait ? 'Tu lanceras l’exercice suivant toi-même.' : 'La suite démarre toute seule.'}</p></div>${row(big, '<button data-act="more">+ 15 s</button>' + pause)}<div class="next"><span class="pose">${Fig.still(x)}</span><p><span class="s">Ensuite</span><br><b>${tab ? names(it) : x.n}</b><br><span class="s">${lap ? `${it.tours} tours de ${it.round} exercices` : tab ? `Bloc Tabata, ${n} tours` : [it.sets > 1 || side ? txt : '', timed ? clock(it.sec) : reps].filter(Boolean).join(' · ')}</span></p></div>${l && l.r ? `<details class="fix"><summary>Corriger la série faite : ${doneTxt(l)}</summary><div class="steps" style="padding-block:8px">${EX[d].w && PLAN.SESSIONS[r.s].at === 'salle' ? stepper('kg', kgLabel(d), l.kg, EX[d].w) : ''}${stepper('reps', 'répétitions faites', l.r, 1)}</div></details>` : ''}<button class="go" data-act="skiprest">${wait ? 'Je suis prêt' : 'Reprendre maintenant'}</button>`;
   } else body = `<div>${chip(r.left ? 'En pause' : 'À toi', r.left ? 'off' : 'on')}<span class="s lead">${sub}${reps && it.side ? `, <b id="side">${half(r, left) ? 'côté droit' : 'côté gauche'}</b>` : ''}</span>${title}</div>${row(`<div>${big}<p><b>${reps || 'Continue jusqu’à la fin'}</b>${!timed && showKg && r.kg ? ` à ${fmt(r.kg)} kg` : ''}</p></div>`, (timed ? '' : '<button data-act="more">+ 15 s</button>') + pause)}<button class="go" data-act="endtimer">Série terminée</button>`;
   const was = rest && !r.ready && !r.k && r.done && L[r.i - 1]?.kind !== 'prep' && r.log[r.done]?.length ? r.done : '', bloc = was && L[r.i - 1].moves ? L[r.i - 1] : null;
-  return `<div class="player ${rest ? '' : it.fin ? 'isfin' : it.kind === 'prep' ? '' : 'iswork'}"><div class="stack" style="gap:10px"><div class="row between"><button data-act="quit">Quitter</button><span class="s"><b>${it.fin ? `Finisher, ${r.i + 1 - L.findIndex(i => i.fin)} sur ${L.filter(i => i.fin).length}` : `Exercice ${r.i + 1} sur ${L.filter(i => !i.fin).length}`}</b></span></div><div class="bar" aria-hidden="true">${L.map((x, i) => `<i class="${x.fin ? 'fin ' : ''}${i < r.i ? 'on' : i === r.i ? 'now' : ''}${x.fin && !L[i - 1].fin ? ' cut' : ''}"></i>`).join('')}</div>${!r.i && !r.k && r.ph === 'work' && !Object.keys(r.log).length ? `<p class="mot">${helloText()}</p>` : ''}</div>
-  ${bloc ? `<div class="recap"><p class="s">Bloc ${bloc.bloc} terminé</p><h2>${bloc.moves.map((m, i) => i ? EX[m].n.toLowerCase() : EX[m].n).join(' et ')}</h2><div class="big">${bloc.sets} tours</div><p class="lead">${clock(bloc.sets * bloc.sec)} d’effort. Récupère bien avant la suite.</p></div>` : was ? recapCard(was) : `<button class="figbox" data-fig="${fig}" ${r.left ? 'data-freeze' : ''} aria-label="Mettre l’animation en pause ou la relancer"></button>`}
-  <div class="sheet stack">${body}${rest && !r.ready ? '' : `<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details>`}<div class="three"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button><a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Ajuster</a><button data-act="skip">Passer</button></div></div></div>`;
+  return `<div class="player ${rest ? '' : it.fin ? 'isfin' : it.kind === 'prep' ? '' : 'iswork'}"><div class="stack" style="gap:10px"><div class="row between"><button data-act="quit">Quitter</button><span class="s"><b>${it.fin ? `Finisher, ${r.i + 1 - L.findIndex(i => i.fin)} sur ${L.filter(i => i.fin).length}` : lap ? `Tour ${turnEnd && rest ? lap - 1 : lap} sur ${it.tours}` : `Exercice ${r.i + 1} sur ${L.filter(i => !i.fin).length}`}</b></span></div><div class="bar" aria-hidden="true">${L.map((x, i) => `<i class="${x.fin ? 'fin ' : ''}${i < r.i ? 'on' : i === r.i ? 'now' : ''}${x.fin && !L[i - 1].fin ? ' cut' : ''}"></i>`).join('')}</div>${!r.i && !r.k && r.ph === 'work' && !Object.keys(r.log).length ? `<p class="mot">${helloText()}</p>` : ''}</div>
+  ${bloc ? `<div class="recap"><p class="s">${bloc.round ? 'Circuit' : `Bloc ${bloc.bloc}`} terminé</p><h2>${bloc.round ? `${bloc.round} exercices enchaînés` : names(bloc)}</h2><div class="big">${bloc.tours || bloc.sets} tours</div><p class="lead">${clock(bloc.sets * bloc.sec)} d’effort. Récupère bien avant la suite.</p></div>` : was ? recapCard(was) : `<button class="figbox" data-fig="${fig}" ${r.left ? 'data-freeze' : ''} aria-label="Mettre l’animation en pause ou la relancer"></button>`}
+  <div class="sheet stack">${body}${rest && !r.ready ? '' : `<details><summary >Consignes</summary><div style="padding-block:8px">${howTo(x)}</div></details>`}<div class="three"><button data-act="prev" ${r.i + r.k ? '' : 'disabled style="opacity:.4"'}>Précédent</button>${it.round ? `<a class="btn" href="#exo-${me}">Voir le geste</a>` : `<a class="btn" href="#changer-${r.s}-${it.from || it.ex}">Ajuster</a>`}<button data-act="skip">Passer</button></div></div></div>`;
 }
 const doneTxt = l => `${l.r} répétitions${l.kg ? ` à ${fmt(l.kg)} kg` : ''}`;
 /* À la salle, un nouvel exercice attend que tu sois installé ; sinon tout s’enchaîne */
@@ -691,6 +732,13 @@ const ACT = {
   mixf: e => { const m = S.mix, on = m.f.includes(e.f); if (!on && m.f.length > 3) return toast('Quatre thèmes au plus. Enlève-en un d’abord.'); m.f = on ? m.f.filter(f => f !== e.f) : [...m.f, e.f]; m.v = 0; m.min = Math.max(m.min, PLAN.least(m.f.length)); save(); chips(); },
   mixc: e => { S.mix.f = e.c.split(','); S.mix.v = 0; save(); chips(); },
   mixset: e => { S.mix[e.k] = e.k === 'lvl' ? e.v : +e.v; save(); chips(); },
+  circnew: () => { const c = { id: 'k' + Date.now().toString(36), n: 'Circuit ' + (S.circ.length + 1), moves: ['squat', 'jack', 'pompes'], sec: 25, rest: 15, tours: 4, pause: 60, warm: true, fin: S.mix.fin }; S.circ.push(c); save(); go('circuit-' + c.id); },
+  circset: e => { const c = circ(e.c), [st, a, b] = { sec: [5, 10, 90], rest: [5, 5, 60], tours: [1, 1, 10], pause: [15, 15, 180] }[e.k]; c[e.k] = Math.min(b, Math.max(a, c[e.k] + st * e.n)); save(); redraw(); },
+  circlvl: e => { const c = circ(e.c); [, c.sec, c.rest, c.tours, c.pause] = CLV[e.k]; save(); redraw(); },
+  circpick: e => { circ(e.c).moves[+e.i] = e.x; save(); ACT.back(); },
+  circmove: e => { const m = circ(e.c).moves, i = +e.i, j = i + Number(e.n); [m[i], m[j]] = [m[j], m[i]]; save(); ACT.back(); },
+  circout: e => { circ(e.c).moves.splice(+e.i, 1); save(); ACT.back(); },
+  circdel: e => { const i = S.circ.findIndex(c => c.id === e.c), [c] = S.circ.splice(i, 1); save(); ACT.back(); toast('Circuit supprimé.', () => { S.circ.splice(i, 0, c); save(); redraw(); }); },
   chpick: e => { const [ex, goal, days] = DEFIS.find(d => d[0] === e.x); draft = { ex, goal, days, past: 0 }; redraw(); },
   chset: e => { const d = draft, st = e.k === 'past' ? 1 : secs(d.ex) ? 15 : 5; d[e.k] = Math.max(e.k === 'past' ? 0 : st, Math.min(e.k === 'past' ? d.days - 1 : 500, d[e.k] + st * e.n)); redraw(); },
   chdays: e => { draft.days = +e.n; draft.past = Math.min(draft.past, draft.days - 1); redraw(); },
@@ -777,6 +825,7 @@ document.addEventListener('input', e => { if (e.target.closest('.player')) fixSe
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'add-s') { $('#add-m').value = PLAN.minutes(t.value, S.w); return; }
+  if (t.dataset.circ) { const c = circ(t.dataset.circ), k = t.dataset.k; c[k] = k === 'n' ? t.value.trim().slice(0, 30) || c.n : t.checked; save(); if (k !== 'n') redraw(); return; }
   if (t.id === 'at') return ACT.place({ p: t.value });
   if (t.id === 'setname') { S.name = t.value.trim().slice(0, 24); save(); }
   else if (t.id === 'health') { S.health = t.checked; save(); }
@@ -803,6 +852,9 @@ function draw() {
   let tab = 'aujourdhui', html;
   if (h === 'entrainement' && (S.run || runEnd)) { html = vPlayer(); tab = ''; }
   else if (h === 'entrainer' || h === 'libre') { html = h === 'libre' && mixInfo().id ? vMix() : vTrain(); tab = 'entrainer'; }
+  else if (h === 'circuits') { html = vCircs(); tab = 'entrainer'; }
+  else if (a === 'circuit' && circ(b)) { html = vCirc(b); tab = 'entrainer'; }
+  else if (a === 'choix' && circ(b) && +h.split('-')[2] >= 0 && +h.split('-')[2] <= Math.min(9, circ(b).moves.length)) { html = vPick(b, +h.split('-')[2]); tab = 'entrainer'; }
   else if (h === 'defi') { html = vDefiNew(); tab = 'entrainer'; }
   else if (h === 'defis') { html = vDefis(); tab = 'entrainer'; }
   else if (a === 'defi' && S.ch.some(c => c.id === b)) { html = vDefi(b); tab = 'entrainer'; }
@@ -827,7 +879,7 @@ function draw() {
 addEventListener('hashchange', () => {
   const h = location.hash, run = S.run;
   /* Le minuteur attend pendant qu’on ajuste l’exercice */
-  if (run && h.startsWith('#changer') && run.ph !== 'work' && !run.left) { run.left = Math.max(1, Math.ceil((run.end - Date.now()) / 1000)); run.hold = 1; save(); }
+  if (run && /^#(changer|exo)/.test(h) && run.ph !== 'work' && !run.left) { run.left = Math.max(1, Math.ceil((run.end - Date.now()) / 1000)); run.hold = 1; save(); }
   else if (run && run.hold && h === '#entrainement') { run.hold = 0; unpause(); }
   if (h === '#aujourdhui') viewWeek = 0; else if (h === '#programme') sel = null;
   if (h !== '#calendrier') { calMode = 'mois'; calAt = calDay = ''; adding = false; }

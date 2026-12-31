@@ -22,3 +22,5 @@ Police Archivo sous licence SIL OFL (`archivo-LICENSE.txt`).
 ## Droits
 
 Tous droits réservés, voir `LICENSE.txt`.
+
+- Circuits Tabata : 2 à 10 exercices au choix, effort, repos, tours et pause réglables, matériel à préparer affiché avant de commencer
