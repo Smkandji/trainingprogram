@@ -177,3 +177,16 @@ main>.wrap:first-child>section:first-child{padding-top:calc(24px + env(safe-area
 /* ajuster un exercice */
 .tune .step{align-items:center;padding:12px}.tune .step b{display:block;font-size:30px;line-height:1.15;font-weight:850;font-stretch:118%;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.tune .step .s{display:block;line-height:1.2}.tune .step button{background:#37373c}.tune button:disabled{opacity:.35}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.four button{padding-inline:4px;font-size:15px}
+
+/* séance au choix */
+.pick{display:flex;flex-wrap:wrap;gap:8px}.pick button{padding:10px 18px}.mixname{font-size:24px;font-weight:750}.four button:disabled{opacity:.35}
+.duo{display:grid;grid-template-columns:62px 62px minmax(0,1fr);gap:6px;align-items:center}.duo>span{padding-left:8px}.duo b,.duo .dose{display:block}
+.laps{display:flex;gap:6px}.laps i{flex:1;height:10px;border-radius:9px;background:#3a3a40}.laps i.on{background:var(--go)}.laps i.now{background:#fff}
+/* défis */
+:root{--defi:#ff5c8a}.rings .defi{stroke:var(--defi)}
+.dhead{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:16px;align-items:center;color:var(--ink);text-decoration:none}.dhead .s{display:block}.dt{font-size:20px;font-weight:750;display:block}
+.dval{position:relative;display:grid;place-items:center}.dval>*{grid-area:1/1}.dval b{font-size:20px;font-weight:850;font-stretch:115%}
+.add{display:flex;gap:8px}.add button{flex:0 0 auto;min-height:56px}.add .go{flex:1;width:auto;min-height:56px;font-size:16px;padding-inline:12px}
+.dbig{margin-bottom:14px}.dbig b{font-size:52px;line-height:1;font-weight:850;font-stretch:125%;color:var(--defi)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(24px,1fr));gap:6px}.cells i{aspect-ratio:1;border-radius:7px;background:#1f1f23}.cells .on{background:var(--defi)}.cells .now{box-shadow:inset 0 0 0 2px #fff}.cells .no{box-shadow:inset 0 0 0 2px #55555c;background:none}
+input[type=time]{color-scheme:dark}

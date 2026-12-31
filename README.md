@@ -3,7 +3,7 @@
 Application de coaching sportif installable sur téléphone : 12 semaines, 5 ou 6 jours, salle et maison.
 Aucune compilation ni dépendance : des fichiers statiques à servir tels quels.
 
-- `program.js` : séances en version salle et maison, finisher, règles de progression
+- `program.js` : séances au choix et Tabata, séances en version salle et maison, finisher, règles de progression
 - `exercises.js` : exercices et consignes
 - `hello.js` : messages d’accueil
 - `figure.js` : animation des illustrations (planche de 20 images, ou fondu entre deux positions)
