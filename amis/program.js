@@ -14,14 +14,25 @@ const PLAN = (() => {
   const NEED = { velo: ['velo'], tapis: ['tapis'], rameur: ['rameur'], goblet: ['kb', 'halt'], fente: ['kb', 'halt'], rowhalt: ['halt'], rdl: ['halt'], epaules: ['halt'], lateral: ['halt'], curl: ['halt'], fermier: ['halt'], corde: ['corde'], swing: ['kb'], rdlkb: ['kb'], rowkb: ['kb'], presskb: ['kb'], bandrow: ['band'], apart: ['band'], bandlat: ['band'], bandcurl: ['band'], bandtri: ['band'], passage: ['band'] };
   /* Exercices écartés selon la zone sensible, ou pour éviter les impacts */
   const AVOID = {
-    genou: ['corde', 'squatbas', 'squat', 'goblet', 'fente', 'fentelibre', 'climber', 'genoux', 'ouverture', 'hanche', 'enfant', 'cheville', 'presse', 'pompesg'],
-    epaule: ['epaules', 'presskb', 'lateral', 'bandlat', 'bandtri', 'incline', 'pompes', 'dips', 'chien', 'passage', 'lateralp', 'climber', 'thorax', 'superman', 'swing', 'corde'],
-    dos: ['rdl', 'rdlkb', 'swing', 'rowkb', 'rameur', 'corde', 'superman', 'chien', 'fermier', 'climber', 'presse'],
-    poignet: ['pompes', 'pompesg', 'climber', 'chien', 'dips', 'birddog', 'chat', 'thorax', 'ouverture', 'couche', 'incline', 'presskb', 'swing'],
+    genou: ['corde', 'squatbas', 'squat', 'goblet', 'fente', 'fentelibre', 'climber', 'genoux', 'ouverture', 'hanche', 'enfant', 'cheville', 'presse', 'pompesg', 'burpee', 'jack'],
+    epaule: ['epaules', 'presskb', 'lateral', 'bandlat', 'bandtri', 'incline', 'pompes', 'dips', 'chien', 'passage', 'lateralp', 'climber', 'thorax', 'superman', 'swing', 'corde', 'burpee', 'jack'],
+    dos: ['rdl', 'rdlkb', 'swing', 'rowkb', 'rameur', 'corde', 'superman', 'chien', 'fermier', 'climber', 'presse', 'burpee', 'jack'],
+    poignet: ['pompes', 'pompesg', 'climber', 'chien', 'dips', 'birddog', 'chat', 'thorax', 'ouverture', 'couche', 'incline', 'presskb', 'swing', 'burpee'],
     /* Avis médical attendu, grossesse comprise : rien à plat ventre */
     avis: ['superman'],
-    impact: ['corde', 'climber', 'swing']
+    impact: ['corde', 'climber', 'swing', 'burpee', 'jack']
   };
+  /* Douleur du jour, en plus des zones fragiles du profil. Liste volontairement large. */
+  const PAIN = {
+    epaule: { n: 'Épaule', g: ['epaules', 'pectoraux', 'triceps', 'dos'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'passage', 'jack', 'thorax', 'birddog', 'superman', 'swing', 'corde', 'fermier', 'rameur', 'tapis', 'curl', 'bandcurl', 'chat'] },
+    coude: { n: 'Coude', g: ['biceps', 'triceps', 'pectoraux', 'epaules'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'swing', 'corde', 'fermier', 'rameur', 'tapis', 'rdl', 'rdlkb', 'goblet', 'thorax'] },
+    poignet: { n: 'Poignet', g: ['pectoraux', 'biceps', 'triceps'], x: ['climber', 'burpee', 'chien', 'birddog', 'chat', 'thorax', 'swing', 'corde', 'fermier', 'rameur', 'tapis', 'planche', 'lateralp', 'ouverture', 'epaules', 'presskb', 'lateral', 'goblet', 'rdl', 'rdlkb', 'fente'] },
+    dos: { n: 'Dos', g: ['dos', 'ischios'], x: ['goblet', 'swing', 'burpee', 'corde', 'jack', 'genoux', 'climber', 'fermier', 'hipthrust', 'presse', 'epaules', 'presskb', 'squat', 'fente', 'fentelibre', 'pompes', 'pompesg', 'planche', 'lateralp', 'thorax', 'rameur', 'tapis'] },
+    hanche: { n: 'Hanche', g: ['cuisses', 'fessiers', 'ischios', 'hanches'], x: ['corde', 'genoux', 'climber', 'burpee', 'jack', 'velo', 'rameur', 'tapis', 'squatbas', 'enfant', 'fermier', 'marche', 'deadbug', 'birddog'] },
+    genou: { n: 'Genou', g: ['cuisses'], x: ['corde', 'genoux', 'burpee', 'jack', 'swing', 'velo', 'rameur', 'tapis', 'climber', 'squatbas', 'enfant', 'legcurl', 'hipthrust', 'pont', 'birddog', 'chat', 'thorax', 'hanche', 'ouverture', 'pompesg', 'fermier', 'cheville', 'marche'] },
+    cheville: { n: 'Cheville', g: ['cuisses', 'mollets'], x: ['corde', 'jack', 'genoux', 'burpee', 'climber', 'swing', 'squatbas', 'cheville', 'chien', 'fermier', 'rameur', 'tapis', 'velo', 'marche', 'enfant'] }
+  };
+  const sore = (l, ex) => l.some(p => PAIN[p].x.includes(ex) || PAIN[p].g.some(g => EX[ex].g.includes(g)));
   let P = { ...DEF };
   const soft = () => P.avis || P.age >= 65 || (P.age >= 55 && P.niveau === 'debutant');
   const banned = () => new Set([...P.gene, ...(soft() ? ['impact'] : []), ...(P.avis ? ['avis'] : [])].flatMap(g => AVOID[g] || []));
@@ -101,7 +112,8 @@ const PLAN = (() => {
   const SESSIONS = {}, WAIT = 15;
   /* Temps donné pour une série, en secondes : 3 s par répétition (le swing est plus vif), plus 4 s pour se placer ; le double si chaque côté travaille */
   const time = i => i.sec || Math.ceil((i.reps * (i.ex === 'swing' ? 2 : 3) + 4) / 5) * 5 * (i.side ? 2 : 1);
-  const lasts = (items, where) => items.reduce((s, i) => s + (where === 'salle' ? 40 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.sets - 1) * i.rest, 0) / 60;
+  const pace = i => i.round ? 60 + i.sets * i.sec + (i.sets - i.tours) * i.rest + (i.tours - 1) * i.pause : 60 + i.sets * i.sec + (i.sets - 1) * i.rest;
+  const lasts = (items, where) => items.reduce((s, i) => s + (i.moves ? pace(i) : (where === 'salle' ? 40 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.sets - 1) * i.rest), 0) / 60;
   const ruleOf = (ex, slot, where) => {
     if (['souffle', 'souffle2'].includes(slot)) return EX[ex].k === 'r' ? 'home' : 'inter';
     if (ex === 'fermier') return 'walk'; if (ex === 'swing') return 'swing';
@@ -110,7 +122,8 @@ const PLAN = (() => {
   };
   /* plus : séries ajoutées ou retirées pour tenir la durée choisie */
   const more = (o, plus) => plus ? { ...o, sets: Math.max(Math.min(2, o.sets), o.sets + plus) } : o;
-  const resolve = (i, week) => i.rule ? { ex: i.ex, side: !!EX[i.ex].u, kind: i.rule, ...more(dosage(i.rule, week), i.plus) } : { rest: WAIT, sets: 1, ...i, side: !!EX[i.ex].u, kind: 'prep' };
+  const block = i => i.circ ? { ...i.circ, ex: i.moves[0], moves: i.moves, bloc: 1, round: i.moves.length, sets: i.circ.tours * i.moves.length, kind: 'tabata', side: false } : { ...TABATA[i.lvl], ex: i.moves[0], moves: i.moves, bloc: i.bloc, lvl: i.lvl, kind: 'tabata', side: false };
+  const resolve = (i, week) => i.moves ? block(i) : i.rule ? { ex: i.ex, side: !!EX[i.ex].u, kind: i.rule, ...more(dosage(i.rule, week), i.plus) } : { rest: WAIT, sets: 1, ...i, side: !!EX[i.ex].u, kind: 'prep' };
   /* Semaine la plus longue du cycle : c’est elle qui doit tenir dans la durée choisie */
   const longest = (items, where) => Math.max(...[3, 7, 11].map(w => lasts(items.map(i => resolve(i, w)), where)));
 
@@ -153,6 +166,82 @@ const PLAN = (() => {
     return [...items, ...end];
   }
 
+  /* ——— Séances conseillées ou choisies, à côté du programme ———
+     Elles passent par les mêmes règles que lui : âge, niveau, matériel, zones fragiles.
+     L’identifiant contient la liste des exercices : l’historique reste juste même si le profil change. */
+  const TABATA = {
+    facile: { n: 'Facile', sec: 15, rest: 20, sets: 6 }, moyen: { n: 'Moyen', sec: 20, rest: 15, sets: 8 }, difficile: { n: 'Difficile', sec: 20, rest: 10, sets: 8 }
+  };
+  const FOCUS = { force: 'Force', pectoraux: 'Poitrine', dos: 'Dos', epaules: 'Épaules', biceps: 'Biceps', triceps: 'Triceps', jambes: 'Jambes', fessiers: 'Fessiers', cardio: 'Cardio', tabata: 'Tabata', abdos: 'Abdos', mobilite: 'Mobilité' };
+  const SLOTS = {
+    force: ['squat', 'tirer', 'pousser', 'charniere', 'epaules', 'jambe', 'gainage'], jambes: ['squat', 'jambe', 'charniere', 'jambe'], fessiers: ['fessiers', 'charniere', 'fessiers'], dos: ['tirer', 'tirer', 'posture', 'tirer'], epaules: ['epaules', 'epaules', 'posture'],
+    pectoraux: ['pousser', 'pousser', 'pousser'], biceps: ['biceps', 'tirer', 'biceps'], triceps: ['triceps', 'triceps', 'pousser'], cardio: ['souffle', 'souffle2', 'souffle', 'souffle2'], abdos: ['gainage', 'flancs', 'gainage', 'flancs'], mobilite: ['mob', 'mob', 'mob', 'mob', 'mob', 'mob', 'mob', 'mob']
+  };
+  const MOBS = ['chat', 'hanche', 'thorax', 'squatbas', 'chien', 'ouverture', 'cheville', 'passage', 'pont', 'birddog'];
+  const DUOS = [['squat', 'pompesg'], ['genoux', 'pont'], ['squat', 'climber'], ['pompes', 'genoux'], ['jack', 'squat'], ['superman', 'deadbug'], ['swing', 'genoux'], ['burpee', 'climber'], ['jack', 'pont'], ['fentelibre', 'planche'], ['pont', 'deadbug'], ['birddog', 'pont']];
+  const HARD = ['burpee', 'climber', 'swing', 'pompes'];
+  const freeName = f => { const n = f.map((k, i) => i ? FOCUS[k].toLowerCase().replace('tabata', 'Tabata') : FOCUS[k]); return n.length > 1 ? n.slice(0, -1).join(', ') + ' et ' + n.at(-1) : n[0]; };
+  /* Temps minimum pour que chaque thème ait sa place */
+  const least = n => n > 3 ? 45 : n > 2 ? 30 : 15;
+  /* Un exercice s’écrit : nom~règle~séries en plus, nom~s~secondes, nom~x~répétitions, tab~niveau~mouvements ou circ~effort~repos~tours~pause~mouvements */
+  const word = i => i.circ ? ['circ', i.circ.sec, i.circ.rest, i.circ.tours, i.circ.pause, ...i.moves].join('~') : i.moves ? ['tab', i.lvl, ...i.moves].join('~') : i.rule ? [i.ex, i.rule, ...(i.plus ? [i.plus < 0 ? 'm' + -i.plus : i.plus] : [])].join('~') : i.sec ? [i.ex, 's', i.sec].join('~') : [i.ex, 'x', i.reps].join('~');
+  function unword(t, tab) {
+    const a = t.split('~'), all = l => l.length && l.length < 11 && l.every(e => Object.hasOwn(EX, e)), n = v => /^\d{1,4}$/.test(v) ? +v : NaN;
+    if (a[0] === 'circ') { const [sec, rest, tours, pause] = a.slice(1, 5).map(n), moves = a.slice(5); return all(moves) && sec > 0 && rest >= 0 && tours > 0 && tours < 21 && pause >= 0 ? { ex: moves[0], moves, circ: { sec, rest, tours, pause } } : null; }
+    if (a[0] === 'tab') { const moves = a.slice(2); return Object.hasOwn(TABATA, a[1]) && all(moves) ? { ex: moves[0], moves, lvl: a[1], bloc: tab + 1 } : null; }
+    if (!Object.hasOwn(EX, a[0])) return null;
+    if (a[1] === 's' && n(a[2]) > 0) return { ex: a[0], sec: n(a[2]) }; if (a[1] === 'x' && n(a[2]) > 0) return { ex: a[0], reps: n(a[2]) };
+    return Object.hasOwn(RULES, a[1]) ? { ex: a[0], rule: a[1], ...(/^m?\d$/.test(a[2] || '') ? { plus: a[2][0] === 'm' ? -a[2][1] : +a[2] } : {}) } : null;
+  }
+  /* Recrée une séance à partir de son identifiant */
+  function revive(id) {
+    if (typeof id !== 'string') return false; if (Object.hasOwn(SESSIONS, id)) return true;
+    const [k, at, f, soft9, ...w] = id.split('.'), F = (f || '').split('+'); if (k !== 'L' || !['salle', 'maison'].includes(at) || !['n', 'leger'].includes(soft9) || !w.length || F.some(x => !Object.hasOwn(FOCUS, x))) return false;
+    const items = []; for (const t of w) { const i = unword(t, items.filter(x => x.moves).length); if (!i) return false; items.push(i); }
+    SESSIONS[id] = { n: items.some(i => i.circ) ? 'Circuit Tabata' : F.length === 1 && F[0] === 'force' ? 'Corps entier' : freeName(F), p: 'force', at, items, free: { at, f: F, tired: soft9 === 'leger' } };
+    return id;
+  }
+  const idOf = (at, f, tired, items) => ['L', at, Object.keys(FOCUS).filter(x => f.includes(x)).join('+'), tired ? 'leger' : 'n', ...items.map(word)].join('.');
+  /* Compose une séance pour ces thèmes. Rend son identifiant, ou rien s’il n’y a pas assez d’exercices possibles. */
+  function propose({ f, at, min, lvl = 'facile', v = 0, tired = false, pain = [], own = false }) {
+    const old = P; P = { ...P, duree: min };
+    try {
+      const ok = e => can(e, at) && !sore(pain, e), used = new Set(), items = [], themes = f.filter(x => x !== 'tabata'), calm = themes.length === f.length && themes.every(x => x === 'mobilite');
+      const pick = (slot, turn = 0) => { let l = (slot === 'mob' ? MOBS : PICK[slot][at]).filter(e => ok(e) && !used.has(e)); if (slot === 'pousser' && P.pompes < 5) l = l.filter(e => e !== 'pompes' || !l.includes('pompesg')); return l.length ? l[turn % l.length] : null; };
+      if (!calm) {
+        const hot = pick('chauffe'); if (hot) { items.push(EX[hot].k === 'r' ? { ex: hot, reps: 12 } : { ex: hot, sec: Math.round(Math.max(60, (at === 'salle' ? 300 : 120) * Math.min(1, min / (at === 'salle' ? 45 : 30))) / 30) * 30 }); if (!f.includes('cardio')) used.add(hot); }
+        const m = min >= 20 && pick('m2'); if (m) { used.add(m); items.push({ ex: m, ...(EX[m].k === 'r' ? { reps: 10 } : { sec: EX[m].u ? 30 : 40 }) }); }
+      }
+      const c = min >= 20 || calm ? pick('calme') : null, end = c ? [{ ex: c, sec: EX[c].u ? 40 : 60 }] : []; if (c) used.add(c);
+      const base = items.length, room = i => longest([...items, i, ...end], at) <= min + 2;
+      if (f.includes('tabata')) {
+        const hard = lvl === 'facile' ? DUOS.filter(d => !d.some(e => HARD.includes(e))) : lvl === 'difficile' ? [...DUOS].sort((a, b) => b.filter(e => HARD.includes(e)).length - a.filter(e => HARD.includes(e)).length) : DUOS, l = hard.filter(d => d.every(e => ok(e)));
+        let k = 0; for (let n = 0; n < l.length && k < (themes.length ? 1 : lvl === 'facile' ? 3 : 4); n++) { const d = l[(n + v) % l.length], i = { ex: d[0], moves: d, lvl, bloc: k + 1 }; if (d.some(e => used.has(e)) || k && !room(i)) continue; d.forEach(e => used.add(e)); items.push(i); k++; }
+        if (!k) return '';
+      }
+      const got = items.length, max = tired ? 4 : 8;
+      const add = slot => { const ex = pick(slot, v); if (!ex) return; const i = { ex, rule: slot === 'mob' ? EX[ex].k.includes('t') ? 'mob' : 'mobr' : ruleOf(ex, slot, at) }; if (items.length - got >= Math.max(2, themes.length) && !room(i)) return; if (items.length - got >= max) return; used.add(ex); items.push(i); };
+      for (let n = 0; n < 8; n++) for (const t of themes) if (SLOTS[t][n]) add(SLOTS[t][n]);
+      /* Peu d’exercices possibles : du gainage et un peu de souffle complètent la séance proposée */
+      if (!own && themes.length && !calm) for (const s of ['gainage', 'flancs', ...(f.includes('cardio') ? [] : ['souffle'])]) add(s);
+      const work = items.slice(base).flatMap(i => i.moves || i.ex), has = t => work.some(e => (['biceps', 'triceps', 'fessiers'].includes(t) ? EX[e].g : [EX[e].g[0]]).some(g => ZONE[t].includes(g)));
+      if (work.length < 2 || themes.some(t => ZONE[t] && !has(t))) return '';
+      /* Le poids du corps ne rallonge pas une séance : pas de marche ajoutée ici, l’app affiche la vraie durée */
+      const L = items.filter(i => i.rule), t = () => longest([...items, ...end], at), top = P.niveau === 'debutant' || soft() ? 1 : 2;
+      for (let k = 0; k < 2 * L.length && t() > min + 2; k++) { const i = L[L.length - 1 - k % L.length]; i.plus = (i.plus || 0) - 1; }
+      while (t() > min + 3 && L.length > 2) { const i = L.pop(); items.splice(items.indexOf(i), 1); }
+      if (!tired) for (let k = 0; k < top * L.length && t() < min * .85; k++) { const i = L[k % L.length]; i.plus = (i.plus || 0) + 1; if (t() > min + 2) i.plus--; }
+      if (tired) for (const i of L) i.plus = (i.plus || 0) - 1;
+      const id = idOf(at, f, tired, [...items, ...end]);
+      return revive(id) ? id : '';
+    } finally { P = old; }
+  }
+  const ZONE = { jambes: ['cuisses', 'ischios'], fessiers: ['fessiers'], dos: ['dos'], epaules: ['epaules'], pectoraux: ['pectoraux'], biceps: ['biceps'], triceps: ['triceps'], abdos: ['abdos'], cardio: ['souffle'] };
+  function circuit(c, at) {
+    const hot = ['genoux', 'marche'].find(e => !c.moves.includes(e) && !banned().has(e)), items = [...(c.warm && hot ? [{ ex: hot, sec: 120 }] : []), { ex: c.moves[0], moves: c.moves, circ: { sec: c.sec, rest: c.rest, tours: c.tours, pause: c.pause } }], id = idOf(at, ['tabata'], false, items);
+    return revive(id) ? id : '';
+  }
+
   let order = [];
   function make(p) {
     P = { ...DEF, ...p };
@@ -181,12 +270,12 @@ const PLAN = (() => {
   /* key : l’exercice d’origine, suivi de .2 s’il revient une deuxième fois dans la séance */
   function build(id, week) {
     const n = {};
-    return SESSIONS[id].items.map(i => { n[i.ex] = (n[i.ex] || 0) + 1; const key = i.ex + (n[i.ex] > 1 ? '.' + n[i.ex] : ''); return { ...tune(id, key, change(id, resolve(i, week))), key }; });
+    return SESSIONS[id].items.map(i => { n[i.ex] = (n[i.ex] || 0) + 1; const key = i.ex + (n[i.ex] > 1 ? '.' + n[i.ex] : ''); if (i.moves) return { ...block(i), key }; return { ...tune(id, key, change(id, resolve(i, week))), key }; });
   }
   const minutes = (id, week) => Math.round(lasts(build(id, week), SESSIONS[id].at));
   /* Répétitions à garder en réserve */
   const reserve = week => PHASES[Math.floor((week - 1) / 4)].rir + (week % 4 === 0 ? 1 : 0) + (soft() || P.age < 18 ? 1 : 0) - (P.niveau === 'regulier' && week > 8 ? 1 : 0);
   make(DEF);
-  return { PHASES, SESSIONS, DEF, GYM, NEED, make, can, build, minutes, time, use, reserve, soft, order: () => order.slice() };
+  return { PHASES, SESSIONS, DEF, GYM, NEED, make, can, build, minutes, time, use, reserve, soft, TABATA, FOCUS, PAIN, propose, circuit, revive, least, okay: e => !banned().has(e), order: () => order.slice() };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

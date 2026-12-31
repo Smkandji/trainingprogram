@@ -25,3 +25,4 @@ Tous droits réservés, voir `LICENSE.txt`.
 
 - Circuits Tabata : 2 à 10 exercices au choix, effort, repos, tours et pause réglables, matériel à préparer affiché avant de commencer
 - Conseil : type et zone proposés d’après l’historique du téléphone (repos d’environ 48 h par muscle), puis « Adapter » (temps, lieu, fatigue, douleur, autre proposition, muscles au choix)
+- `amis/` (Assup) : mêmes trois onglets, conseil, « Adapter », circuits Tabata et défis. Les séances conseillées passent par le profil (âge, niveau, matériel, zones fragiles) ; le programme de base ne change pas. Avis médical attendu : ni Tabata, ni circuit, ni défi.
