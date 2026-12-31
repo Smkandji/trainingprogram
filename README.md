@@ -5,7 +5,8 @@ Aucune compilation ni dépendance : des fichiers statiques à servir tels quels.
 
 - `program.js` : séances au choix et Tabata, séances en version salle et maison, finisher, règles de progression
 - `exercises.js` : exercices et consignes
-- `hello.js` : messages d’accueil
+- `hello.js` : mots de motivation, affichés au lancement d’une séance
+- Trois onglets : Aujourd’hui (la séance et le défi du jour), S’entraîner (séance au choix, programme, défis, exercices), Progrès (calendrier, charges, tests et mesures)
 - `figure.js` : animation des illustrations (planche de 20 images, ou fondu entre deux positions)
 - `img/` : illustrations, `<exercice>-1.webp` et `<exercice>-2.webp`, `<exercice>-anim.webp` pour les mouvements fluides (voir `img/illustrations.brief.md`)
 - `app.js` : écrans, séance guidée, suivi (données gardées dans le navigateur)
