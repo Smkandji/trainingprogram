@@ -1,6 +1,6 @@
 # Reprise
 
-Application de coaching sportif installable sur téléphone : 12 semaines, 5 ou 6 jours, salle et maison.
+Application de coaching sportif installable sur téléphone : 12 semaines, 5 ou 6 jours, salle et maison, et séances dehors sur un parcours de street workout.
 Aucune compilation ni dépendance : des fichiers statiques à servir tels quels.
 
 - `program.js` : séances au choix et Tabata, séances en version salle et maison, finisher, règles de progression

@@ -19,7 +19,11 @@ const PLAN = (() => {
     fcore: { sets: [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]], sec: [[20, 25, 30, 20], [30, 30, 35, 25], [35, 40, 40, 30]], rest: [20, 15, 15] },
     fmob: { sets: [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]], sec: [[50, 50, 50, 50], [50, 50, 50, 50], [50, 50, 50, 50]], rest: [10, 10, 10] },
     /* Mobilité travaillée pour elle-même, dans les séances au choix */
-    mob: { sets: [[2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]], sec: [[45, 45, 45, 45], [45, 45, 45, 45], [45, 45, 45, 45]], rest: [10, 10, 10] }
+    mob: { sets: [[2, 2, 2, 2], [2, 2, 2, 2], [2, 2, 2, 2]], sec: [[45, 45, 45, 45], [45, 45, 45, 45], [45, 45, 45, 45]], rest: [10, 10, 10] },
+    /* Dehors, au poids du corps : peu de répétitions propres et un vrai repos. Calé sur 5 à 10 tractions au maximum. */
+    barre: { sets: [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]], reps: [4, 5, 6], rest: [120, 120, 120] },
+    appui: { sets: [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]], reps: [6, 8, 10], rest: [90, 90, 90] },
+    tenir: { sets: [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]], sec: [[20, 20, 25, 20], [25, 30, 30, 20], [30, 35, 40, 25]], rest: [60, 60, 60] }
   };
   /* Tabata : tours courts et intenses. Plus le niveau monte, plus le repos raccourcit. max : nombre de blocs dans une séance. */
   const TABATA = {
@@ -83,7 +87,7 @@ const PLAN = (() => {
   /* Temps donné pour une série, en secondes : 3 s par répétition (le swing est plus vif), plus 4 s pour se placer ; le double si chaque côté travaille */
   const time = i => i.sec || Math.ceil((i.reps * (i.ex === 'swing' ? 2 : 3) + 4) / 5) * 5 * (i.side ? 2 : 1);
   /* Durée estimée en minutes : temps des séries, 40 s d’installation par exercice en salle, 15 s à la maison et dans le finisher */
-  const span = (at, L) => L.reduce((s, i) => s + (i.moves ? 60 : at === 'salle' && !i.fin ? 40 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.round ? (i.sets - i.tours) * i.rest + (i.tours - 1) * i.pause : (i.sets - 1) * i.rest), 0) / 60;
+  const span = (at, L) => L.reduce((s, i) => s + (i.moves ? 60 : i.fin ? 15 : at === 'salle' ? 40 : at === 'dehors' ? 30 : 15) + i.sets * (i.sec ? i.sec * (i.side ? 2 : 1) : time(i)) + (i.round ? (i.sets - i.tours) * i.rest + (i.tours - 1) * i.pause : (i.sets - 1) * i.rest), 0) / 60;
   const mins = (id, L) => Math.round(span(SESSIONS[id].at, L));
   const minutes = (id, week) => mins(id, build(id, week));
   const finisher = (id, week) => mins(id, build(id, week).filter(i => i.fin));
@@ -108,6 +112,13 @@ const PLAN = (() => {
     abdos: { salle: ['planche', 'lateralp', 'deadbug', 'climber', 'birddog'] },
     mobilite: { salle: ['chat', 'thorax', 'ouverture', 'hanche', 'squatbas', 'chien', 'cheville'] }
   };
+  /* Dehors : ce qui se fait au poids du corps, avec les barres et le banc quand il y en a */
+  const OUT = {
+    force: ['traction', 'dipsbarres', 'montee', 'tiragebarre', 'pompes', 'squat', 'superman', 'fentelibre'], pectoraux: ['dipsbarres', 'pompes', 'pompesbasses', 'pompeshautes'], dos: ['traction', 'tiragebarre', 'superman', 'suspension'],
+    epaules: ['pompesbasses', 'dipsbarres'], biceps: ['traction', 'tiragebarre'], triceps: ['dipsbarres', 'pompes', 'pompeshautes'], jambes: ['montee', 'squat', 'fentelibre'], fessiers: ['montee', 'pont', 'fentelibre'],
+    cardio: ['genoux', 'burpee', 'climber', 'squat'], abdos: POOL.abdos.salle, mobilite: POOL.mobilite.salle
+  };
+  for (const f in OUT) POOL[f].dehors = OUT[f];
   POOL.abdos.maison = POOL.abdos.salle; POOL.mobilite.maison = POOL.mobilite.salle;
   /* Un bloc de Tabata alterne deux mouvements */
   const DUOS = {
@@ -115,17 +126,20 @@ const PLAN = (() => {
     moyen: [['squat', 'climber'], ['pompes', 'genoux'], ['fentelibre', 'superman'], ['swing', 'pompesg']],
     difficile: [['burpee', 'climber'], ['swing', 'genoux'], ['pompes', 'squat'], ['goblet', 'fentelibre']]
   };
+  const DUOS_OUT = { ...DUOS, moyen: [...DUOS.moyen.slice(0, 3), ['jack', 'pompesg']], difficile: [['burpee', 'climber'], ['pompes', 'squat'], ['genoux', 'fentelibre'], ['jack', 'superman']] };
+  /* Équipement trouvé sur place */
+  const KIT = { h: 'Barre haute', b: 'Barre basse', p: 'Barres parallèles', c: 'Banc ou muret' };
   const HEAVY = ['goblet', 'couche', 'incline', 'rowing', 'tirage', 'epaules', 'rdl', 'presse'], LOADED = ['curl', 'triceps', 'lateral', 'facepull', 'legcurl', 'hipthrust', 'rowhalt', 'fente'];
-  const BASE = { main: 3, acc: 3, home: 3, swing: 4, rope: 10, inter: 5, walk: 3, fcore: 3, mob: 2 };
-  const ruleOf = (ex, f, at) => f === 'mobilite' ? 'mob' : f === 'abdos' ? 'fcore' : ex === 'swing' ? 'swing' : ex === 'fermier' ? 'walk' : f === 'cardio' && EX[ex].k.includes('t') ? (ex === 'corde' ? 'rope' : 'inter') : at === 'salle' && HEAVY.includes(ex) ? 'main' : at === 'salle' && LOADED.includes(ex) ? 'acc' : 'home';
+  const BASE = { main: 3, acc: 3, home: 3, swing: 4, rope: 10, inter: 5, walk: 3, fcore: 3, mob: 2, barre: 3, appui: 3, tenir: 3 };
+  const ruleOf = (ex, f, at) => ex === 'traction' ? 'barre' : ['dipsbarres', 'genouxbarre'].includes(ex) ? 'appui' : ex === 'suspension' ? 'tenir' : f === 'mobilite' ? 'mob' : f === 'abdos' ? 'fcore' : ex === 'swing' ? 'swing' : ex === 'fermier' ? 'walk' : f === 'cardio' && EX[ex].k.includes('t') ? (ex === 'corde' ? 'rope' : 'inter') : at === 'salle' && HEAVY.includes(ex) ? 'main' : at === 'salle' && LOADED.includes(ex) ? 'acc' : 'home';
   const turn = (l, n) => l.map((_, i) => l[(i + n) % l.length]);
-  const freeId = o => ['L', o.at, Object.keys(FOCUS).filter(f => o.f.includes(f)).join('+'), o.min, o.fin ? 1 : 0, o.lvl, o.v, ...(o.tired ? ['leger'] : []), ...(o.pain?.length ? ['sans+' + Object.keys(PAIN).filter(p => o.pain.includes(p)).join('+')] : [])].join('.');
+  const freeId = o => ['L', o.at === 'dehors' && o.kit ? 'dehors-' + o.kit : o.at, Object.keys(FOCUS).filter(f => o.f.includes(f)).join('+'), o.min, o.fin ? 1 : 0, o.lvl, o.v, ...(o.tired ? ['leger'] : []), ...(o.pain?.length ? ['sans+' + Object.keys(PAIN).filter(p => o.pain.includes(p)).join('+')] : [])].join('.');
   /* Zones douloureuses : muscles et exercices à écarter. Liste volontairement large. */
   const PAIN = {
-    epaule: { n: 'Épaule', g: ['epaules', 'pectoraux', 'triceps', 'dos'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'passage', 'jack', 'thorax', 'birddog', 'superman', 'swing', 'corde', 'fermier', 'rameur', 'curl', 'bandcurl', 'chat'] },
-    coude: { n: 'Coude', g: ['biceps', 'triceps', 'pectoraux', 'epaules'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'swing', 'corde', 'fermier', 'rameur', 'rdl', 'rdlkb', 'goblet', 'thorax'] },
-    poignet: { n: 'Poignet', g: ['pectoraux', 'biceps', 'triceps'], x: ['climber', 'burpee', 'chien', 'birddog', 'chat', 'thorax', 'swing', 'corde', 'fermier', 'rameur', 'planche', 'lateralp', 'ouverture', 'epaules', 'presskb', 'lateral', 'goblet', 'rdl', 'rdlkb', 'fente'] },
-    dos: { n: 'Dos', g: ['dos', 'ischios'], x: ['goblet', 'swing', 'burpee', 'corde', 'jack', 'genoux', 'climber', 'fermier', 'hipthrust', 'presse', 'epaules', 'presskb', 'squat', 'fente', 'fentelibre', 'pompes', 'pompesg', 'planche', 'lateralp', 'thorax', 'rameur'] },
+    epaule: { n: 'Épaule', g: ['epaules', 'pectoraux', 'triceps', 'dos'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'passage', 'jack', 'thorax', 'birddog', 'superman', 'swing', 'corde', 'fermier', 'rameur', 'curl', 'bandcurl', 'chat', 'genouxbarre'] },
+    coude: { n: 'Coude', g: ['biceps', 'triceps', 'pectoraux', 'epaules'], x: ['planche', 'lateralp', 'climber', 'burpee', 'chien', 'swing', 'corde', 'fermier', 'rameur', 'rdl', 'rdlkb', 'goblet', 'thorax', 'genouxbarre', 'suspension'] },
+    poignet: { n: 'Poignet', g: ['pectoraux', 'biceps', 'triceps'], x: ['climber', 'burpee', 'chien', 'birddog', 'chat', 'thorax', 'swing', 'corde', 'fermier', 'rameur', 'planche', 'lateralp', 'ouverture', 'epaules', 'presskb', 'lateral', 'goblet', 'rdl', 'rdlkb', 'fente', 'genouxbarre', 'suspension'] },
+    dos: { n: 'Dos', g: ['dos', 'ischios'], x: ['goblet', 'swing', 'burpee', 'corde', 'jack', 'genoux', 'climber', 'fermier', 'hipthrust', 'presse', 'epaules', 'presskb', 'squat', 'fente', 'fentelibre', 'pompes', 'pompesg', 'planche', 'lateralp', 'thorax', 'rameur', 'montee', 'dipsbarres', 'pompeshautes', 'pompesbasses', 'genouxbarre'] },
     hanche: { n: 'Hanche', g: ['cuisses', 'fessiers', 'ischios', 'hanches'], x: ['corde', 'genoux', 'climber', 'burpee', 'jack', 'velo', 'rameur', 'squatbas', 'enfant', 'fermier', 'marche', 'deadbug', 'birddog'] },
     genou: { n: 'Genou', g: ['cuisses'], x: ['corde', 'genoux', 'burpee', 'jack', 'swing', 'velo', 'rameur', 'climber', 'squatbas', 'enfant', 'legcurl', 'hipthrust', 'pont', 'birddog', 'chat', 'thorax', 'hanche', 'ouverture', 'pompesg', 'fermier', 'cheville', 'marche'] },
     cheville: { n: 'Cheville', g: ['cuisses', 'mollets'], x: ['corde', 'jack', 'genoux', 'burpee', 'climber', 'swing', 'squatbas', 'cheville', 'chien', 'fermier', 'rameur', 'velo', 'marche', 'enfant'] }
@@ -139,10 +153,10 @@ const PLAN = (() => {
   /* Circuit au choix : T.lieu.mouvements.effort.repos.tours.pause.échauffement.finisher */
   const circId = (c, at) => ['T', at, c.moves.join('+'), c.sec, c.rest, c.tours, c.pause, c.warm ? 1 : 0, c.fin ? 1 : 0].join('.');
   function reviveCirc(id) {
-    const m = /^T\.(salle|maison)\.([a-z+]+)\.(\d{1,2})\.(\d{1,2})\.(\d{1,2})\.(\d{1,3})\.([01])\.([01])$/.exec(id); if (!m) return false;
+    const m = /^T\.(salle|maison|dehors)\.([a-z+]+)\.(\d{1,2})\.(\d{1,2})\.(\d{1,2})\.(\d{1,3})\.([01])\.([01])$/.exec(id); if (!m) return false;
     const moves = m[2].split('+'), n = m.slice(3, 7).map(Number); if (moves.length < 2 || moves.length > 10 || moves.some(e => !Object.hasOwn(EX, e)) || new Set(moves).size !== moves.length || n[0] < 5 || n[2] < 1) return false;
     const free = l => l.filter(e => !moves.includes(e)), F = (ex, rule, k) => ({ ex, rule, fin: 1, n: k, side: EX[ex].u ? 1 : 0 });
-    const warm = m[7] === '1' ? [T(free(['genoux', 'corde', 'marche'])[0], 60, 0, 2)] : [], end = m[8] === '1' ? [...free(['planche', 'deadbug', 'birddog']).slice(0, 2).map(e => F(e, 'fcore', 3)), F('hanche', 'fmob', 1), F('thorax', 'fmob', 1), F('enfant', 'fmob', 1)] : [];
+    const warm = m[7] === '1' ? [T(free(m[1] === 'dehors' ? ['genoux', 'jack', 'marche'] : ['genoux', 'corde', 'marche'])[0], 60, 0, 2)] : [], end = m[8] === '1' ? [...free(['planche', 'deadbug', 'birddog']).slice(0, 2).map(e => F(e, 'fcore', 3)), F('hanche', 'fmob', 1), F('thorax', 'fmob', 1), F('enfant', 'fmob', 1)] : [];
     SESSIONS[id] = { n: 'Circuit Tabata', at: m[1], p: 'endurance', free: { at: m[1], f: ['tabata'] }, items: [...warm, { ex: moves[0], moves, rule: 'tabata', bloc: 1, circ: { sec: n[0], rest: n[1], tours: n[2], pause: n[3] } }, ...end] };
     return true;
   }
@@ -151,21 +165,23 @@ const PLAN = (() => {
   function revive(id) {
     if (typeof id !== 'string') return false; if (Object.hasOwn(SESSIONS, id)) return true;
     if (id[0] === 'T') return reviveCirc(id);
-    const m = /^L\.(salle|maison)\.([a-z+]+)\.(20|30|45|60)\.([01])\.(facile|moyen|difficile)\.(\d{1,2})(\.leger)?(?:\.sans\+([a-z+]+))?$/.exec(id); if (!m) return false;
-    const at = m[1], F = m[2].split('+'), min = +m[3], fin = m[4] === '1', lvl = m[5], v = +m[6];
+    const m = /^L\.(salle|maison|dehors(?:-h?b?p?c?)?)\.([a-z+]+)\.(20|30|45|60)\.([01])\.(facile|moyen|difficile)\.(\d{1,2})(\.leger)?(?:\.sans\+([a-z+]+))?$/.exec(id); if (!m) return false;
+    const [at, kit = ''] = m[1].split('-'), F = m[2].split('+'), min = +m[3], fin = m[4] === '1', lvl = m[5], v = +m[6];
     if (F.length > 4 || min < least(F.length) || F.some(f => !Object.hasOwn(FOCUS, f)) || new Set(F).size !== F.length) return false;
     const tired = !!m[7], pain = m[8] ? m[8].split('+') : []; if (pain.some(p => !Object.hasOwn(PAIN, p))) return false;
-    const ok = ex => !sore(pain, ex), used = new Set(), len = (l, w = 6) => span(at, l.map(i => resolve(i, w)));
+    const ok = ex => !sore(pain, ex) && (at !== 'dehors' || !EX[ex].out || kit.includes(EX[ex].out)), used = new Set(), len = (l, w = 6) => span(at, l.map(i => resolve(i, w)));
     const it = (ex, rule, o) => ({ ex, rule, side: EX[ex].u && !(rule === 'inter') ? 1 : 0, n: tired && BASE[rule] ? Math.max(2, Math.round(BASE[rule] * .7)) : BASE[rule], ...o });
     /* Échauffement : inutile avant de la mobilité seule */
     const calm = F.every(f => f === 'mobilite'), hot = [at === 'salle' ? 'velo' : F.includes('cardio') ? 'genoux' : 'corde', 'marche'].find(ok), warm = [];
     if (!calm && hot) { used.add(hot); warm.push(at === 'salle' ? T(hot, min === 20 ? 180 : 300) : T(hot, min === 20 ? 60 : 90, 0, 2)); }
+    /* Dehors, on marche vers le parcours puis on réveille les épaules avant de se suspendre */
+    if (!calm && at === 'dehors') { warm.length = 0; used.delete(hot); for (const [ex, sec, n] of [['marche', min === 20 ? 120 : 240, 1], ['jack', 30, min === 20 ? 1 : 2]]) if (ok(ex)) { used.add(ex); warm.push(T(ex, sec, 0, n)); } }
     /* Finisher : abdos et gainage pas déjà au menu, puis mobilité */
-    const end = [], tab = [], work = [], core = turn(['planche', 'deadbug', 'lateralp', 'birddog', 'climber'].filter(ok), v), mob = turn(['hanche', 'thorax', 'chien', 'squatbas', 'cheville', 'ouverture', 'chat'].filter(ok), v);
+    const end = [], tab = [], work = [], core = turn(['planche', 'deadbug', 'lateralp', 'birddog', 'climber'].filter(ok), v), mob = turn(['hanche', 'thorax', 'chien', 'squatbas', 'cheville', 'ouverture', 'chat'].filter(e => ok(e) && (at !== 'dehors' || e !== 'cheville')), v);
     /* Tabata : seul, il remplit la séance ; en combo, un bloc */
     if (F.includes('tabata')) {
       const goal = F.length > 1 ? 1 : TABATA[lvl].max, room = min - (fin ? (min === 20 ? 6 : 11) : 0) + 2;
-      for (const d of turn(DUOS[lvl], v)) { if (tab.length >= goal || tab.length && len([...warm, ...tab, { ex: d[0], moves: d, lvl }]) > room) break; if (d.some(x => used.has(x) || !ok(x))) continue; d.forEach(x => used.add(x)); tab.push({ ex: d[0], moves: d, lvl, rule: 'tabata', bloc: tab.length + 1 }); }
+      for (const d of turn((at === 'dehors' ? DUOS_OUT : DUOS)[lvl], v)) { if (tab.length >= goal || tab.length && len([...warm, ...tab, { ex: d[0], moves: d, lvl }]) > room) break; if (d.some(x => used.has(x) || !ok(x))) continue; d.forEach(x => used.add(x)); tab.push({ ex: d[0], moves: d, lvl, rule: 'tabata', bloc: tab.length + 1 }); }
     }
     const themes = F.filter(f => f !== 'tabata'), keep = themes.includes('abdos') ? 2 : 0;
     if (fin) {
@@ -176,7 +192,7 @@ const PLAN = (() => {
     /* Chaque thème à tour de rôle, tant qu’il reste du temps */
     const all = () => [...warm, ...work, ...tab, ...end], from = {};
     for (const f of themes) from[f] = f === 'abdos' || f === 'mobilite' ? POOL[f][at] : turn(POOL[f][at].filter(ok), v);
-    if (from.abdos) from.abdos = core; if (from.mobilite) from.mobilite = mob;
+    if (from.abdos) from.abdos = at === 'dehors' && ok('genouxbarre') ? ['genouxbarre', ...core] : core; if (from.mobilite) from.mobilite = mob;
     for (let go = 1, round = 0; go; round++) {
       go = 0;
       for (const f of themes) {
@@ -191,9 +207,9 @@ const PLAN = (() => {
     work.sort((a, b) => rank(a.f) - rank(b.f));
     const main = [...work.filter(x => rank(x.f) < 2), ...tab, ...work.filter(x => rank(x.f) > 2)].map(({ f, ...x }) => x);
     if (!main.length) return false;
-    SESSIONS[id] = { n: F.length === 1 && F[0] === 'tabata' ? 'Tabata ' + TABATA[lvl].n.toLowerCase() : freeName(F), at, p: 'force', free: { at, f: F, min, fin, lvl, v, tired, pain }, items: [...warm, ...main, ...end] };
+    SESSIONS[id] = { n: F.length === 1 && F[0] === 'tabata' ? 'Tabata ' + TABATA[lvl].n.toLowerCase() : freeName(F), at, p: 'force', free: { at, kit, f: F, min, fin, lvl, v, tired, pain }, items: [...warm, ...main, ...end] };
     return true;
   }
-  return { PHASES, SESSIONS, WEEKS, FOCUS, TABATA, PAIN, freeId, circId, revive, least, build, minutes, finisher, time, use };
+  return { KIT, PHASES, SESSIONS, WEEKS, FOCUS, TABATA, PAIN, freeId, circId, revive, least, build, minutes, finisher, time, use };
 })();
 if (typeof module !== 'undefined') module.exports = PLAN;

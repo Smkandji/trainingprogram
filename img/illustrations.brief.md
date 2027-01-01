@@ -25,3 +25,7 @@ Icônes salle et maison : piste générée avec Recraft (vectoriel), puis redess
 - Les 45 exercices en mouvement ont tous leur planche ; `planche` reste fixe. `fermier`, `marche` et `climber` sont des boucles (un cycle complet du clip).
 - `repos` (pendant les pauses) : même personnage debout, une main sur la hanche, qui porte une gourde à sa bouche. Image éditée depuis `passage-1` avec seedream_5_5, puis clip seedance_2_0_mini de 4 s, images 24 à 60.
 - Élastiques : la seule couleur des dessins (#d7ff3e), donc ne pas forcer ces planches en gris.
+
+## Exercices dehors
+
+`traction`, `tiragebarre`, `dipsbarres`, `pompeshautes`, `pompesbasses`, `montee`, `genouxbarre` et `suspension` sont composés à partir des illustrations existantes (tirage, pompes, dips, dead bug, montées de genoux), avec barres et banc dessinés. Aucune génération.
